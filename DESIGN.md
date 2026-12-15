@@ -15,7 +15,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 ## Screens
 
 ### Browsing
-- Web content runs edge to edge under the toolbar. The status bar area is one solid color, matched to whatever the page shows right below it: its header, its background, or the average of a photo at the top. It follows the page while scrolling, and the clock turns light or dark to stay readable. Cards in the stack keep the same color. With a rail there is no bar.
+- Web content runs edge to edge under the toolbar. The status bar area is one solid color, matched to whatever the page shows right below it: its header, its background, or the average of a photo at the top. It follows the page while scrolling, and the clock turns light or dark to stay readable. Cards in the stack keep the same color. Pages always start below it, even ones that ask for the whole screen. With a rail there is no bar.
 - Collapsed toolbar, floating at the bottom on a glass capsule, three controls:
   - Left: tab button. Shows small stacked previews of the two previous tabs, plus a tab count badge (Arc had no count, which reviewers flagged).
   - Center: "+" for new search.
@@ -35,6 +35,11 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - One compact bottom sheet with everything for the current page. Top to bottom: an address capsule (back, forward, site, copy, reload), four large buttons (Find, Reader, Favorite, Share), a list (reading list, summarize, translate, page zoom, desktop site, darken light pages), blocking for this site, extensions, and Settings.
 - Translate replaces the text in place, on the device.
 - Long-press the chevron to go straight to the share sheet.
+
+### Summary
+- Pinching bends the page across its middle. Letting go folds it flat, then the folded page stands up as a small card with the summary below. A small pinch springs back.
+- The card sways over a moving sky while the page is read. Words arrive soft and sharpen from left to right, and the sky calms down behind them.
+- Tap the card, close, or pull down to open the page again. With Reduce Motion it fades instead.
 
 ### Tabs: the stack
 - Every tab lives in **one stack**, in order of use. There are no tab groups. The stack always runs sideways, on every device and screen. Newer cards lie clear, older ones tuck behind with an edge and icon showing. It rests between the last two tabs, so one tap goes back.
@@ -73,7 +78,7 @@ One set of rules, driven by the live window size and safe areas, never by device
 | Long press | "+" | Voice search (M6) |
 | Long press | Chevron | Share sheet |
 | Flick up | Card in the stack | Close tab |
-| Pinch in | Page | Summarize (M6) |
+| Pinch in | Page | Fold the page in half and summarize it |
 
 Edge swipes should start only near the screen edge. Arc users complained that mid-page swipes triggered back by accident.
 
@@ -108,13 +113,13 @@ Use SwiftUI `.sensoryFeedback`, kept light:
 Use TipKit for one-time tips, shown at most once each and dismissed after first use:
 - "Swipe the bar to switch tabs" after a third tab opens.
 - "Flick to jump back" for the tab button.
-- "Pinch to summarize" on long article pages (once M6 ships).
+- "Pinch to summarize" on long article pages.
 
 ## Accessibility
 
 - 44pt minimum touch targets, even inside the small toolbar.
 - VoiceOver labels on every control. Gestures get custom actions (for example "Next tab", "Previous tab", "Close tab").
-- Reader mode and the summary sheet respect Dynamic Type and Bold Text.
+- Reader mode and summaries respect Dynamic Type and Bold Text.
 
 ## Feels-right checks
 

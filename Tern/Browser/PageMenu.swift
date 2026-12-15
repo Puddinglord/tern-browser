@@ -28,7 +28,7 @@ struct PageMenu: View {
                     readingRow
                     Divider()
                     if Summarizer.isAvailable {
-                        row("Summarize Page", icon: .summarize) { state.sheet = .summary }
+                        row("Summarize Page", icon: .summarize) { afterDismissing { if let tab { state.fold.open(tab) } } }
                         Divider()
                     }
                     translateRow

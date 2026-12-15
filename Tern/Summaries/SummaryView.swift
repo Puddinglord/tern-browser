@@ -1,96 +1,275 @@
 import SwiftUI
 
+/// The folded page with its summary below, over the whole window.
 struct SummaryView: View {
+    let layout: WindowLayout
+    let image: UIImage
     let tab: Tab
+
+    @Environment(BrowserState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var text = ""
     @State private var status: String? = "Reading the page"
     @State private var errorMessage: String?
     @State private var isPartial = false
     @State private var attempt = 0
+    @State private var leans = false
+    @State private var position = ScrollPosition(edge: .top)
+    @AccessibilityFocusState private var isFocused: Bool
+
+    private var fold: PageFold { state.fold }
+    /// Words wait until the folded page is out of their way, and leave before it opens.
+    private var appearing: Animation { fold.isOpen ? .easeOut(duration: 0.35).delay(0.4) : .easeOut(duration: 0.12) }
+    private var isBusy: Bool { status != nil && errorMessage == nil }
+    private var isWaiting: Bool { isBusy && text.isEmpty }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Label("Summary", icon: .summarize).font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
-                Text(tab.displayTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+        ZStack(alignment: .bottom) {
+            SummarySky(isBusy: isWaiting)
+            ScrollView {
+                VStack(spacing: 0) {
+                    header.opacity(fold.isOpen ? 1 : 0).animation(appearing, value: fold.isOpen).padding(.bottom, 16)
+                    card
+                    summary.padding(.top, 24).opacity(fold.isOpen ? 1 : 0).animation(appearing, value: fold.isOpen)
+                }
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 24)
+                .padding(.top, layout.insets.top + 8)
+                .padding(.bottom, WindowLayout.barThickness + 40)
+            }
+            .scrollClipDisabled()
+            .mask { fadeUnderClock }
+            .scrollDisabled(!fold.isOpen)
+            .scrollPosition($position)
+            .onScrollPhaseChange { old, _, context in
+                // Pulling down past the top opens the page again.
+                if old == .interacting, context.geometry.contentOffset.y < -80 { close() }
+            }
+            .frame(width: layout.pageFrame.width)
+            .position(x: layout.pageFrame.midX, y: layout.size.height / 2)
+        }
+        .frame(width: layout.size.width, height: layout.size.height)
+        .opacity(reduceMotion ? min(fold.fold, 1) : 1)
+        .task(id: "\(fold.isOpen)\(attempt)") { if fold.isOpen { await run() } }
+        .onChange(of: fold.isOpen, initial: true) { _, isOpen in
+            guard isOpen else { return }
+            isFocused = true
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { leans = true }
+        }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: fold.fold > 0.3) { !$0 && $1 }
+        .sensoryFeedback(.impact(weight: .medium), trigger: fold.isOpen)
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: text.count { $0 == "\n" })
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, close)
+    }
 
-                if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.secondary)
-                    Button("Try Again") { attempt += 1 }.buttonStyle(.glass)
-                } else {
-                    SummaryText(text: text)
-                    if let status, text.isEmpty {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text(status).foregroundStyle(.secondary)
-                        }
-                    }
-                    if isPartial {
-                        Text("This page is very long, so the summary covers the first part.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if status == nil {
+    /// Text scrolled up to the clock fades away before it gets there.
+    private var fadeUnderClock: some View {
+        VStack(spacing: 0) {
+            LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: layout.insets.top)
+            Color.black
+        }
+        .padding(.horizontal, -layout.size.width)
+        .ignoresSafeArea()
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            SiteIcon(url: tab.url, size: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(tab.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text("Summary").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: 300)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityFocused($isFocused)
+    }
+
+    private var card: some View {
+        let page = layout.pageFrame
+        let width = min(page.width * (isWaiting ? 0.52 : 0.6), isWaiting ? 260 : 300)
+        return FoldedPage(image: image, page: page, fold: reduceMotion ? 2 : fold.fold, lean: isWaiting ? (leans ? 2.2 : -2.2) : 0)
+            .frame(width: width, height: width * page.height / 2 / page.width)
+            .animation(.spring(duration: 0.6, bounce: 0.15), value: isWaiting)
+            .contentShape(.rect)
+            .onTapGesture(perform: close)
+            .accessibilityElement()
+            .accessibilityLabel("Back to the page")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, close)
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        if let errorMessage {
+            VStack(spacing: 16) {
+                Text(errorMessage).multilineTextAlignment(.center)
+                Button("Try Again") { attempt += 1 }.buttonStyle(.glass)
+            }
+            .transition(.blurReplace)
+        } else if isWaiting {
+            Text(status ?? "").foregroundStyle(.secondary).contentTransition(.opacity).transition(.blurReplace)
+        } else {
+            VStack(alignment: .leading, spacing: 18) {
+                SummaryText(text: text, isWriting: isBusy)
+                if !isBusy {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if isPartial { Text("This page is very long, so the summary covers the first part.") }
                         Text("Written by Apple Intelligence. Check anything important.")
-                            .font(.footnote).foregroundStyle(.secondary)
                     }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .task(id: attempt) { await run() }
+    }
+
+    private func close() {
+        withAnimation(.snappy(duration: 0.3)) { position.scrollTo(edge: .top) }
+        state.fold.close()
     }
 
     private func run() async {
         (text, status, errorMessage, isPartial) = ("", "Reading the page", nil, false)
         guard let webView = tab.page?.webView, let article = await Article.extract(from: webView) else {
-            errorMessage = "Tern couldn't read this page."
-            return
+            return fail("Tern couldn't read this page.")
         }
         do {
-            isPartial = try await Summarizer.summarize(article.summaryText, title: article.title) { update in
+            let isPartial = try await Summarizer.summarize(article.summaryText, title: article.title) { update in
                 switch update {
                 case .reading(let part, let total): status = "Reading part \(part) of \(total)"
-                case .text(let content): text = content
+                case .text(let content):
+                    if text.isEmpty { withAnimation(.smooth(duration: 0.5)) { text = content } } else { text = content }
                 }
             }
-            status = nil
+            state.summary = text
+            withAnimation(.smooth) {
+                self.isPartial = isPartial
+                status = nil
+            }
         } catch is CancellationError {
         } catch is Summarizer.TooShort {
-            errorMessage = "There isn't enough text on this page to summarize."
+            fail("There isn't enough text on this page to summarize.")
         } catch {
-            errorMessage = LanguageEngine.message(for: error)
+            fail(LanguageEngine.message(for: error))
         }
+    }
+
+    private func fail(_ message: String) { withAnimation(.smooth) { errorMessage = message } }
+}
+
+/// Stands in for the toolbar while a summary is open.
+struct SummaryBar: View {
+    let layout: WindowLayout
+
+    @Environment(BrowserState.self) private var state
+    @Environment(TabStore.self) private var store
+
+    var body: some View {
+        BarStack(axis: layout.rail == nil ? .horizontal : .vertical) {
+            Icon.close.image.barButton("Close summary", action: { state.fold.close() })
+            Icon.copy.image.barButton("Copy summary", action: copy)
+                .opacity(state.summary == nil ? 0.35 : 1)
+                .disabled(state.summary == nil)
+        }
+        .barGlass()
+    }
+
+    private func copy() {
+        UIPasteboard.general.string = state.summary
+        store.message = String(localized: "Summary copied")
     }
 }
 
-/// Model output with "- " lines shown as a list.
+/// Model output with "- " lines shown as a list. While it's being written, words come into focus as they arrive.
 struct SummaryText: View {
     let text: String
+    var isWriting = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, line in
                 if line.hasPrefix("- ") || line.hasPrefix("* ") || line.hasPrefix("• ") {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Circle().fill(.tint).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
-                        Text(markdown(line.dropFirst(2)))
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Circle().fill(.tint).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
+                        WrittenLine(text: markdown(line.dropFirst(2)), isWriting: isWriting)
                     }
+                    .transition(.opacity)
                 } else {
-                    Text(markdown(line))
+                    WrittenLine(text: markdown(line), isWriting: isWriting).transition(.opacity)
                 }
             }
         }
         .font(.body)
         .lineSpacing(4)
-        .textSelection(.enabled)
     }
 
     private func markdown(_ line: Substring) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: String(line), options: options)) ?? AttributedString(line)
     }
+}
+
+private struct WrittenLine: View {
+    let text: AttributedString
+    let isWriting: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Set for good once the line appears while it's being written, so it never jumps back to plain text.
+    @State private var hasStarted = false
+
+    var body: some View {
+        Group {
+            if !reduceMotion, isWriting || hasStarted {
+                let shown = hasStarted ? Double(text.characters.count) + FocusRenderer.spread : 0
+                Text(text).animation(.easeOut(duration: 0.7)) { $0.textRenderer(FocusRenderer(shown: shown)) }
+            } else {
+                Text(text).textSelection(.enabled)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear { hasStarted = isWriting }
+    }
+}
+
+/// Draws text that sharpens from left to right.
+private struct FocusRenderer: TextRenderer {
+    /// How many letters are coming into focus at once.
+    static let spread = 24.0
+
+    var shown: Double
+    var animatableData: Double {
+        get { shown }
+        set { shown = newValue }
+    }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        var index = 0.0
+        for line in layout {
+            for run in line {
+                for glyph in run {
+                    let focus = min(max((shown - index) / Self.spread, 0), 1)
+                    index += 1
+                    if focus >= 1 {
+                        context.draw(glyph)
+                    } else if focus > 0 {
+                        var soft = context
+                        soft.opacity = focus
+                        soft.addFilter(.blur(radius: (1 - focus) * 6))
+                        soft.draw(glyph)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Leaves room for the blur.
+    var displayPadding: EdgeInsets { EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8) }
 }

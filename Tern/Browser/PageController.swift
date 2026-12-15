@@ -21,8 +21,13 @@ final class PageController: NSObject {
     private(set) var isDarkened = false
     private(set) var showsDesktopSite = UIDevice.current.userInterfaceIdiom == .pad
     private(set) var zoom = 1.0
-    /// Changes each time the person pinches in on the page.
-    private(set) var pinchCount = 0
+    /// Two fingers closing on a page that can't get any smaller.
+    struct Pinch: Equatable {
+        var scale: CGFloat
+        var velocity: CGFloat
+        var isEnded: Bool
+    }
+    private(set) var pinch: Pinch?
 
     /// False until a new page shows something, so a blank page never replaces a good picture.
     @ObservationIgnored private var hasPainted = false
@@ -34,6 +39,9 @@ final class PageController: NSObject {
     @ObservationIgnored private var scrollTravel = 0.0
     @ObservationIgnored private var failedURL: URL?
     @ObservationIgnored private var lastRecordedURL: URL?
+    @ObservationIgnored private var canFold = false
+    /// Taken as soon as two fingers land, so the page can fold without a wait.
+    @ObservationIgnored private(set) var foldPicture: Task<UIImage?, Never>?
     @ObservationIgnored private var topColorTask: Task<Void, Never>?
     @ObservationIgnored private var needsTopColor = false
 
@@ -164,13 +172,13 @@ final class PageController: NSObject {
         webView.findInteraction?.presentFindNavigator(showingReplace: false)
     }
 
-    func snapshot() async -> UIImage? {
+    func snapshot(isFullSize: Bool = false) async -> UIImage? {
         guard webView.window != nil, webView.bounds.width > 0, loadError == nil, hasPainted else { return nil }
         let configuration = WKSnapshotConfiguration()
-        configuration.snapshotWidth = NSNumber(value: webView.bounds.width * 0.6)
+        configuration.snapshotWidth = NSNumber(value: webView.bounds.width * (isFullSize ? 1 : 0.6))
         configuration.afterScreenUpdates = false
         guard let image = try? await webView.takeSnapshot(configuration: configuration) else { return nil }
-        return coverStatusBar(in: image)
+        return addStatusBar(to: image)
     }
 
     // MARK: Status bar color
@@ -200,13 +208,14 @@ final class PageController: NSObject {
     }
 
     private func readTopColor() async {
-        let top = webView.safeAreaInsets.top, scrollView = webView.scrollView
+        let scrollView = webView.scrollView
         let offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
         // While the page is pulled down, the edge shows the space above it.
-        guard webView.window != nil, top > 0, webView.bounds.width > 0, hasPainted, loadError == nil, offset > -1 else { return }
+        guard webView.window != nil, statusBarHeight > 0, webView.bounds.width > 0, hasPainted, loadError == nil, offset > -1,
+              scrollView.zoomScale > scrollView.minimumZoomScale - 0.01 else { return }
         let configuration = WKSnapshotConfiguration()
         // Tall enough to see past a thin reading progress line.
-        configuration.rect = CGRect(x: 0, y: top, width: webView.bounds.width, height: 12)
+        configuration.rect = CGRect(x: 0, y: 0, width: webView.bounds.width, height: 12)
         configuration.afterScreenUpdates = false
         let current = commits
         guard let image = try? await webView.takeSnapshot(configuration: configuration).cgImage, current == commits else { return }
@@ -217,17 +226,21 @@ final class PageController: NSObject {
         if tab.topColor != color { tab.topColor = color }
     }
 
-    /// Paints the status bar's color into a saved picture, so cards look like the page did.
-    private func coverStatusBar(in image: UIImage) -> UIImage {
-        let top = webView.safeAreaInsets.top
-        guard top > 0, let color = tab.topColor ?? pageColor else { return image }
+    /// The space above the page that the status bar covers.
+    private var statusBarHeight: CGFloat { webView.frame.minY }
+
+    /// Adds the status bar's color above a saved picture, so cards look like the window did.
+    private func addStatusBar(to image: UIImage) -> UIImage {
+        let height = statusBarHeight * image.size.width / webView.bounds.width
+        guard height > 0 else { return image }
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
         format.opaque = true
-        return UIGraphicsImageRenderer(size: image.size, format: format).image { context in
-            image.draw(at: .zero)
-            color.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: image.size.width, height: top * image.size.width / webView.bounds.width))
+        let size = CGSize(width: image.size.width, height: image.size.height + height)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            (tab.topColor ?? pageColor ?? .systemBackground).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            image.draw(at: CGPoint(x: 0, y: height))
         }
     }
 
@@ -287,10 +300,28 @@ final class PageController: NSObject {
 
     @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
         let scrollView = webView.scrollView
-        // Pinching in on a zoomed page zooms out, so only count it at the smallest size.
-        guard recognizer.state == .ended, recognizer.scale < 0.7,
-              scrollView.zoomScale <= scrollView.minimumZoomScale + 0.01 else { return }
-        pinchCount += 1
+        switch recognizer.state {
+        case .began:
+            // Pinching in on a zoomed page zooms out, so only follow it at the smallest size.
+            canFold = Summarizer.isAvailable && loadError == nil && scrollView.zoomScale <= scrollView.minimumZoomScale + 0.01
+            pinch = nil
+            guard canFold else { return }
+            // The page folds instead of shrinking past its smallest size.
+            scrollView.bouncesZoom = false
+            foldPicture = Task { await snapshot(isFullSize: true) }
+        case .changed where canFold:
+            if pinch == nil {
+                if recognizer.scale > 1.03 { canFold = false }
+                guard recognizer.scale < 0.97 else { return }
+            }
+            pinch = Pinch(scale: recognizer.scale, velocity: recognizer.velocity, isEnded: false)
+        case .ended, .cancelled, .failed:
+            scrollView.bouncesZoom = true
+            guard let last = pinch, !last.isEnded else { return }
+            let isCancelled = recognizer.state != .ended
+            pinch = Pinch(scale: isCancelled ? 1 : last.scale, velocity: isCancelled ? 0 : last.velocity, isEnded: true)
+        default: break
+        }
     }
 
     private func fail(_ error: Error, url: URL?) {

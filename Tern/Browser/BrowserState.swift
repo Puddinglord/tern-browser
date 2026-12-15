@@ -5,13 +5,12 @@ import Translation
 @Observable
 final class BrowserState {
     enum Sheet: Identifiable {
-        case menu, summary, settings, library, voice
+        case menu, settings, library, voice
         case browseForMe(String)
 
         var id: String {
             switch self {
             case .menu: "menu"
-            case .summary: "summary"
             case .settings: "settings"
             case .library: "library"
             case .voice: "voice"
@@ -33,6 +32,9 @@ final class BrowserState {
     var article: Article?
     var translation: TranslationSession.Configuration?
     let deck: TabDeck
+    let fold = PageFold()
+    /// The finished summary, for copying.
+    var summary: String?
 
     static let transition = Animation.spring(duration: 0.3, bounce: 0.1)
 

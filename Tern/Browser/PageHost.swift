@@ -25,8 +25,25 @@ final class PageHostController: UIViewController {
         if current?.superview === view { current?.removeFromSuperview() }
         current = webView
         guard let webView else { return }
-        webView.frame = view.bounds
-        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(webView)
+        placeWebView()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        placeWebView()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        placeWebView()
+    }
+
+    /// The page starts below the status bar. Sites that draw edge to edge would otherwise put their header under the clock.
+    private func placeWebView() {
+        guard let current, current.superview === view else { return }
+        let top = view.safeAreaInsets.top
+        let frame = CGRect(x: 0, y: top, width: view.bounds.width, height: max(view.bounds.height - top, 0))
+        if current.frame != frame { current.frame = frame }
     }
 }

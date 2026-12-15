@@ -72,7 +72,7 @@ Build these in order. Each one should leave the app in a working, buildable stat
 - Meet Apple's default browser requirements and add the `com.apple.developer.web-browser` entitlement.
 
 ### M6: Free AI features
-- Pinch to Summarize: pinch gesture on a page, extract readable text, summarize in a native sheet.
+- Pinch to Summarize: pinch gesture on a page, extract readable text, and summarize. The page folds in half under your fingers and the summary is written below it.
   - Use Private Cloud Compute when the app has the entitlement and it's available (32K context).
   - Otherwise fall back to the on-device model (4,096-token context shared by input and output), chunking long pages and summarizing the summaries.
   - If neither is available, hide the feature.

@@ -83,7 +83,6 @@ struct RootView: View {
     private func content(for sheet: BrowserState.Sheet) -> some View {
         switch sheet {
         case .menu: PageMenu()
-        case .summary: if let tab = store.selected { SummaryView(tab: tab) }
         case .settings: SettingsView()
         case .library: LibraryView()
         case .voice:

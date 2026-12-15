@@ -30,17 +30,21 @@ struct BrowserView: View {
             }
             livePage
 
+            if let image = state.fold.image, let tab = state.fold.tab {
+                SummaryView(layout: layout, image: image, tab: tab)
+            }
             if store.selected != nil {
                 controls.frame(width: layout.size.width, height: layout.size.height, alignment: barAlignment)
             }
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .clipped()
-        .statusBarText(on: deck.isActive || state.search != nil ? nil : statusBarColor)
+        .statusBarText(on: deck.isActive || state.search != nil || state.fold.isShowing ? nil : statusBarColor)
         .sensoryFeedback(.impact(weight: .light), trigger: cycles + deck.steps)
         .sensoryFeedback(.impact(weight: .medium), trigger: store.recentlyClosed.count) { $1 > $0 }
         .sensoryFeedback(.selection, trigger: deck.focusedIndex) { _, _ in deck.isOpen }
         .onChange(of: store.selectedID) { _, id in
+            if state.fold.isShowing { state.fold.reset() }
             coveredTab = id
             Task {
                 try? await Task.sleep(for: .milliseconds(120))
@@ -50,11 +54,10 @@ struct BrowserView: View {
         .onChange(of: state.search != nil) { _, isSearching in
             if isSearching { Task { await store.captureSnapshot() } }
         }
-        .onChange(of: page?.pinchCount) { old, new in
-            guard old != nil, new != nil, new != old, Summarizer.isAvailable else { return }
-            PinchTip().invalidate(reason: .actionPerformed)
-            state.sheet = .summary
+        .onChange(of: page?.pinch) { _, pinch in
+            if let pinch, let tab = store.selected, !deck.isActive { state.fold.follow(pinch, on: tab) }
         }
+        .onChange(of: state.fold.isOpen) { if state.fold.isOpen { state.summary = nil } }
     }
 
     // MARK: Pages
@@ -66,7 +69,7 @@ struct BrowserView: View {
             .fadesBesideRail(layout, isOn: deck.isActive)
             .opacity(deck.hidesPage ? 0 : 1)
             .allowsHitTesting(!deck.isActive)
-            .accessibilityHidden(deck.isOpen || state.search != nil)
+            .accessibilityHidden(deck.isOpen || state.search != nil || state.fold.isOpen)
     }
 
     private var currentPage: some View {
@@ -150,9 +153,13 @@ struct BrowserView: View {
             GlassEffectContainer(spacing: 8) {
                 VStack(spacing: 12) {
                     if layout.rail == nil { stackControls }
-                    Toolbar(geometry: geometry, isSmall: isToolbarSmall, onCycle: cycle)
+                    if state.fold.isOpen {
+                        SummaryBar(layout: layout).transition(.blurReplace)
+                    } else {
+                        Toolbar(geometry: geometry, isSmall: isToolbarSmall, onCycle: cycle).transition(.blurReplace)
+                    }
                 }
-                .modifier(BarPlacement(layout: layout, isSmall: isToolbarSmall))
+                .modifier(BarPlacement(layout: layout, isSmall: isToolbarSmall && !state.fold.isOpen))
             }
             if layout.rail != nil {
                 VStack(spacing: 4) { stackControls }
@@ -164,7 +171,7 @@ struct BrowserView: View {
             Group {
                 if !store.recentlyClosed.isEmpty, deck.isOpen {
                     UndoToast().transition(.opacity)
-                } else if isVisible, !deck.isActive, !isToolbarSmall, state.sheet == nil, store.message == nil {
+                } else if isVisible, !deck.isActive, !isToolbarSmall, !state.fold.isShowing, state.sheet == nil, store.message == nil {
                     TipCard()
                 }
             }
@@ -178,6 +185,7 @@ struct BrowserView: View {
         .animation(.snappy(duration: 0.2), value: isVisible)
         .animation(.easeOut(duration: 0.2), value: isStripVisible)
         .animation(.snappy(duration: 0.25), value: deck.isOpen)
+        .animation(.snappy(duration: 0.3), value: state.fold.isOpen)
     }
 
     /// The strip of site icons under the cards.
