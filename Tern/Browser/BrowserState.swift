@@ -18,6 +18,11 @@ final class BrowserState {
         }
     }
 
+    enum Panel: Equatable {
+        case menu
+        case search(Search)
+    }
+
     struct Search: Equatable {
         var text = ""
         /// Editing the current page's address loads in the same tab. A new search opens a new one.
@@ -26,8 +31,16 @@ final class BrowserState {
 
     /// The window's current layout, for actions that start from the menu bar.
     var layout = WindowLayout(size: .zero, insets: EdgeInsets())
-    private(set) var search: Search?
-    private(set) var isMenuOpen = false
+    /// The panel over the page. It starts as the new tab button and turns back into it.
+    private(set) var panel: Panel?
+    /// 0 while the panel is still the button, 1 once it's open. Follows a finger in between.
+    var panelGrowth: CGFloat = 0
+    private(set) var isPanelOpen = false
+    /// Where the new tab button is, in the window.
+    var newTabButton = CGRect.zero
+    /// Changes whenever a panel opens or closes, so an older animation's completion is ignored.
+    @ObservationIgnored private var panelChanges = 0
+    var search: Search? { if case .search(let search) = panel { search } else { nil } }
     var sheet: Sheet?
     var article: Article?
     var translation: TranslationSession.Configuration?
@@ -37,20 +50,43 @@ final class BrowserState {
     var summary: String?
 
     static let transition = Animation.spring(duration: 0.3, bounce: 0.1)
-    static let panel = Animation.spring(duration: 0.36, bounce: 0.12)
 
     init(store: TabStore) { deck = TabDeck(store: store) }
 
-    func openSearch(_ request: Search = Search()) {
-        withAnimation(Self.panel) {
-            isMenuOpen = false
-            search = request
+    // MARK: Panels
+
+    func openSearch(_ request: Search = Search()) { show(.search(request)) }
+    func openMenu() { show(.menu) }
+
+    private func show(_ next: Panel) {
+        panelChanges += 1
+        isPanelOpen = true
+        if panel == nil {
+            // With no tabs there's no toolbar for it to grow from.
+            panelGrowth = newTabButton.isEmpty ? 1 : 0
+            panel = next
+        } else {
+            panel = next
+            growPanel()
         }
     }
 
-    func closeSearch() { withAnimation(Self.panel) { search = nil } }
-    func openMenu() { withAnimation(Self.panel) { isMenuOpen = true } }
-    func closeMenu() { withAnimation(Self.panel) { isMenuOpen = false } }
+    func growPanel() {
+        guard isPanelOpen, panelGrowth != 1 else { return }
+        withAnimation(.spring(duration: 0.42, bounce: 0.16)) { panelGrowth = 1 }
+    }
+
+    func closePanel() {
+        guard panel != nil else { return }
+        isPanelOpen = false
+        panelChanges += 1
+        let current = panelChanges
+        withAnimation(.spring(duration: 0.36, bounce: 0)) {
+            panelGrowth = 0
+        } completion: {
+            if current == self.panelChanges { self.panel = nil }
+        }
+    }
 
     /// Shares from the toolbar, as a sheet on iPhone and a popover on iPad.
     func share(_ url: URL) {

@@ -15,7 +15,7 @@ struct BrowserView: View {
     @State private var coveredTab: UUID?
 
     private var page: PageController? { store.selected?.page }
-    private var hasPanel: Bool { state.search != nil || state.isMenuOpen }
+    private var hasPanel: Bool { state.isPanelOpen }
     private var deck: TabDeck { state.deck }
     private var geometry: DeckGeometry { DeckGeometry(layout: layout) }
     private var isToolbarSmall: Bool { layout.rail == nil && page?.isToolbarSmall == true && !deck.isActive }
@@ -68,7 +68,7 @@ struct BrowserView: View {
         return currentPage
             .modifier(LiftedPage(geometry: geometry, distance: distance, lift: deck.fades ? 0 : deck.lift))
             .fadesBesideRail(layout, isOn: deck.isActive)
-            .opacity(deck.hidesPage ? 0 : 1)
+            .animation(nil) { $0.opacity(deck.hidesPage ? 0 : 1) }
             .allowsHitTesting(!deck.isActive)
             .accessibilityHidden(deck.isOpen || hasPanel || state.fold.isOpen)
     }

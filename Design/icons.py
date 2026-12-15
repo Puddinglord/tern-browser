@@ -281,18 +281,13 @@ def desktop(p):
 
 
 def privateTab(p):
-    """A mask whose upper corners sweep out like wing tips."""
-    x, top, low = 40.5 + p.g, -23 - p.g * 0.6, 23 + p.g * 0.6
-
-    def half(s):
-        brow = [((0, -10 - p.g), (s * 13, -10 - p.g), (s * 27, -13 - p.g), (s * x, top))]
-        cheek = [((s * x, top), (s * (x - 1), top + 20), (s * 35, low), (s * 21, low)),
-                 ((s * 21, low), (s * 12, low), (s * 9, 9), (0, 9))]
-        return p.line(brow + cheek)
-
-    ex, rx, ry = 19, p.pick(6.6, 6.6, 6), p.pick(3.4, 4.2, 3.9)
-    eyes = [solid(xf(arc((0, 0), 1, 0, 360, 90), place(s * ex, 3.5 - p.g * 0.2, s * -14, rx, ry))) for s in (1, -1)]
-    return [("secondary", eyes), ("primary", [half(1), half(-1)])]
+    """A hat over round glasses."""
+    brim, top, x = -5 - p.g * 0.2, -35 - p.g, 20 + p.g * 0.6
+    crown = poly([(-x, brim), (-x + 4.5, top), (x - 4.5, top), (x, brim)], p.pick(11, 10.5, 10))
+    r, ex, y = p.pick(12, 11.5, 11.5), p.pick(18, 19, 21), p.pick(23, 23.5, 25.5)
+    lenses = [p.line(arc((s * ex, y), r, 0, 360), p.thin) for s in (1, -1)]
+    bridge = p.line([((r - ex, y - 2), (-3, y - 5), (3, y - 5), (ex - r, y - 2))], p.thin)
+    return [("secondary", [*lenses, bridge]), ("primary", [p.line(crown), p.line(line((-38 - p.g, brim), (38 + p.g, brim)))])]
 
 
 def _shield(p):

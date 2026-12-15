@@ -25,7 +25,7 @@ struct TabStack: View {
                         deck.close([tab])
                     }
                     // The live page covers its own card until there's a fresh picture of it.
-                    .opacity(!deck.hidesPage && tab.id == store.selectedID ? 0 : 1)
+                    .animation(nil) { $0.opacity(!deck.hidesPage && tab.id == store.selectedID ? 0 : 1) }
                     .zIndex(Double(index))
                 }
             }

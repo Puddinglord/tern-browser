@@ -157,10 +157,14 @@ final class TabDeck {
 
     private func openStack(at target: CGFloat, speed: CGFloat = 0, liftSpeed: CGFloat = 0) {
         movement += 1
-        hidesPage = true
-        isOpen = true
         withAnimation(Self.spring(from: position, to: target, speed: speed)) { position = target }
-        withAnimation(Self.spring(from: lift, to: 1, speed: liftSpeed)) { lift = 1 }
+        // All in one step. Starting an animation draws any change still waiting, and with a single tab,
+        // whose position stays put, SwiftUI then missed the change to `lift`.
+        withAnimation(Self.spring(from: lift, to: 1, speed: liftSpeed)) {
+            lift = 1
+            hidesPage = true
+            isOpen = true
+        }
     }
 
     /// Opens a card that was tapped.

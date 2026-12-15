@@ -28,81 +28,156 @@ extension View {
     }
 }
 
-/// A panel that rises from the bottom edge over a dimmed page. Search and the page menu share it.
-struct BottomPanel<Content: View>: View {
+/// A panel that rises over a dimmed page. Search and the page menu share it. The new tab button turns into the
+/// capsule at its top on the way up, and dragging the panel down turns the capsule back into the button.
+struct BottomPanel<Top: View, Content: View>: View {
     let layout: WindowLayout
     var tint: UIColor?
+    var showsGrabber = false
     /// Nil when there's nothing to go back to.
     let onDismiss: (() -> Void)?
     /// False while something inside the panel needs the drag.
     var canDrag = true
+    /// True when the content is taller than its space, so a drag there also scrolls.
+    var contentScrolls = false
+    @ViewBuilder let top: Top
     @ViewBuilder let content: Content
 
-    @Environment(\.isPanelShown) private var isShown
+    @Environment(BrowserState.self) private var state
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drag: CGFloat = 0
+    @State private var height: CGFloat = 0
+    @State private var isDragging = false
 
-    /// Beside a fold the panel keeps to one half, as a card. Elsewhere it spans the page.
+    private static var topPadding: CGFloat { 18 }
+    private static var capsuleHeight: CGFloat { 48 }
+
+    /// Beside a fold the panel keeps to one half. Elsewhere it spans the page.
     private var isCard: Bool { layout.searchAlignment != .center }
+    /// How far the capsule travels from the button. Leaves out the keyboard, which moves the panel by itself.
+    private var travel: CGFloat {
+        let open = layout.size.height - layout.insets.bottom - height + Self.topPadding + Self.capsuleHeight / 2
+        return max(state.newTabButton.midY - open, 120)
+    }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.opacity(onDismiss == nil || !isShown ? 0 : 0.28)
-                .ignoresSafeArea()
-                .contentShape(.rect)
-                .onTapGesture { onDismiss?() }
-                .accessibilityHidden(true)
-            content
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 16)
-                .background {
-                    ChromeFill(tint: tint)
-                        .clipShape(.rect(topLeadingRadius: 38, topTrailingRadius: 38, style: .continuous))
-                        .overlay {
-                            UnevenRoundedRectangle(topLeadingRadius: 38, topTrailingRadius: 38, style: .continuous)
-                                .strokeBorder(.primary.opacity(0.07), lineWidth: 0.75)
-                        }
-                        // Covers the gap when the panel is pulled up or its spring overshoots.
-                        .padding(.bottom, -60)
-                        .ignoresSafeArea(edges: .bottom)
-                        .shadow(color: .black.opacity(0.12), radius: 24)
-                }
-                .offset(y: drag)
-                .visualEffect { [slides = !isShown && !reduceMotion] content, proxy in content.offset(y: slides ? proxy.size.height + 80 : 0) }
-                .opacity(reduceMotion && !isShown ? 0 : 1)
-                .frame(width: isCard ? layout.searchWidth : nil)
-                .frame(maxWidth: .infinity, alignment: layout.searchAlignment)
-                .simultaneousGesture(dragGesture)
+        Growing(value: state.panelGrowth) { growth in
+            let open = min(max(growth, 0), 1)
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(onDismiss == nil ? 0 : 0.28 * open)
+                    .ignoresSafeArea()
+                    .contentShape(.rect)
+                    .onTapGesture { onDismiss?() }
+                    .accessibilityHidden(true)
+                panel(growth: reduceMotion ? 1 : growth)
+                    .opacity(reduceMotion ? open : 1)
+                    .frame(width: isCard ? layout.searchWidth : nil)
+                    .frame(maxWidth: .infinity, alignment: layout.searchAlignment)
+            }
         }
         // On its way out it no longer takes touches.
-        .allowsHitTesting(isShown)
+        .allowsHitTesting(state.isPanelOpen)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { onDismiss?() }
     }
 
+    private func panel(growth: CGFloat) -> some View {
+        VStack(spacing: 14) {
+            PanelCapsule(growth: growth, button: state.newTabButton, content: top)
+                .frame(minHeight: Self.capsuleHeight)
+                .padding(.horizontal, 16)
+                .highPriorityGesture(dragGesture)
+            content
+                .opacity(min(max(growth * 2.2 - 0.2, 0), 1))
+                // Goes ahead of the buttons, or letting go after a drag would press the one under the finger.
+                .highPriorityGesture(dragGesture, isEnabled: !contentScrolls)
+                .simultaneousGesture(dragGesture, isEnabled: contentScrolls)
+        }
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .padding(.top, Self.topPadding)
+        // Solid early, so the page's words never show between the panel's.
+        .background { background.opacity(min(max(growth * 8, 0), 1)) }
+        .contentShape(.rect)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+            let isFirst = height == 0
+            height = new
+            if isFirst { state.growPanel() }
+        }
+        // Text fields and lists would otherwise run ahead of the panel while the keyboard closes.
+        .geometryGroup()
+        .offset(y: (1 - growth) * travel)
+        .gesture(dragGesture)
+    }
+
+    private var background: some View {
+        ChromeFill(tint: tint)
+            .clipShape(.rect(topLeadingRadius: 38, topTrailingRadius: 38, style: .continuous))
+            .overlay {
+                UnevenRoundedRectangle(topLeadingRadius: 38, topTrailingRadius: 38, style: .continuous)
+                    .strokeBorder(.primary.opacity(0.07), lineWidth: 0.75)
+            }
+            .overlay(alignment: .top) {
+                if showsGrabber { Capsule().fill(.primary.opacity(0.18)).frame(width: 36, height: 5).padding(.top, 6) }
+            }
+            // Covers the gap when the spring overshoots.
+            .padding(.bottom, -60)
+            .ignoresSafeArea(edges: .bottom)
+            .shadow(color: .black.opacity(0.12), radius: 24)
+    }
+
+    /// The panel stays under the finger all the way down to the button.
     private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 16, coordinateSpace: .global)
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
             .onChanged { value in
                 let down = value.translation.height
-                guard canDrag, onDismiss != nil, drag != 0 || down > abs(value.translation.width) else { return }
-                drag = max(down, 0)
+                guard canDrag, onDismiss != nil, isDragging || down > abs(value.translation.width) else { return }
+                isDragging = true
+                state.panelGrowth = down > 0 ? max(1 - down / travel, 0) : 1 + min(-down / travel, 1) * 0.08
             }
             .onEnded { value in
-                guard drag > 0 else { return }
-                if value.predictedEndTranslation.height > 140 { onDismiss?() } else { withAnimation(BrowserState.transition) { drag = 0 } }
+                guard isDragging else { return }
+                isDragging = false
+                if value.predictedEndTranslation.height > 140 { onDismiss?() } else { state.growPanel() }
             }
     }
 }
 
-extension EnvironmentValues {
-    @Entry var isPanelShown = true
+/// Builds its content again for every step of an animation, so everything follows from how far along it is.
+private struct Growing<Content: View>: View, Animatable {
+    var value: CGFloat
+    @ViewBuilder let content: (CGFloat) -> Content
+
+    var animatableData: CGFloat {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View { content(value) }
 }
 
-/// Lets the panel slide while the dimming behind it fades.
-struct PanelTransition: Transition {
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        content.environment(\.isPanelShown, phase.isIdentity)
+/// The new tab button on its way to becoming a panel's top row.
+private struct PanelCapsule<Content: View>: View {
+    let growth: CGFloat
+    let button: CGRect
+    let content: Content
+
+    var body: some View {
+        let open = min(max(growth, 0), 1)
+        // Widens early, so it's a full row before the panel arrives.
+        let width = 1 - pow(1 - open, 2.4)
+        content
+            .opacity(min(max(open * 2.5 - 0.7, 0), 1))
+            .background {
+                GeometryReader { proxy in
+                    let full = proxy.size
+                    ZStack {
+                        Color.clear.chromeShape()
+                        Icon.newTab.image.font(.title3).foregroundStyle(.icon).opacity(1 - min(open * 4, 1))
+                    }
+                    .frame(width: button.width + (full.width - button.width) * width, height: button.height + (full.height - button.height) * width)
+                    .position(x: full.width / 2 + (button.midX - proxy.frame(in: .global).midX) * (1 - width), y: full.height / 2)
+                }
+            }
     }
 }
 

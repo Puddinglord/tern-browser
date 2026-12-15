@@ -27,10 +27,11 @@ struct RootView: View {
             .ignoresSafeArea(.keyboard)
             .onToolbarEdgeChange { rail = $0 }
 
-            if let search = state.search {
-                SearchView(layout: state.layout, request: search).transition(PanelTransition())
+            switch state.panel {
+            case .menu: PageMenu(layout: state.layout).transition(.identity)
+            case .search(let search): SearchView(layout: state.layout, request: search).transition(.identity)
+            case nil: EmptyView()
             }
-            if state.isMenuOpen { PageMenu(layout: state.layout).transition(PanelTransition()) }
             if let message = store.message { MessageToast(message: message) }
             if scenePhase != .active, store.selected?.isPrivate == true { privacyCover }
         }
@@ -51,7 +52,7 @@ struct RootView: View {
         }
         .onOpenURL(perform: openFromOutside)
         .onChange(of: store.selected == nil, initial: true) { _, isEmpty in
-            if isEmpty, state.search == nil { state.openSearch() }
+            if isEmpty, state.search == nil || !state.isPanelOpen { state.openSearch() }
         }
         .onChange(of: store.tabs.count, initial: true) { _, count in
             SwipeBarTip.tabCount = count
@@ -99,8 +100,7 @@ struct RootView: View {
     private func show(_ url: URL) {
         store.open(url)
         state.deck.dismiss()
-        state.closeMenu()
-        state.closeSearch()
+        state.closePanel()
     }
 
     private func openFromOutside(_ url: URL) {

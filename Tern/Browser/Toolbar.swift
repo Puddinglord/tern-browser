@@ -88,6 +88,9 @@ struct Toolbar: View {
         Icon.newTab.image.font(.title3)
             .frame(width: axis == .horizontal ? 80 : 52, height: axis == .horizontal ? WindowLayout.barButtonHeight : 52)
             .chromeShape()
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !isSmall { state.newTabButton = $0 } }
+            // A panel draws the button itself while it grows out of it.
+            .opacity(state.panel == nil ? 1 : 0)
             .barButton("New search", action: { state.openSearch() }, longPress: { state.sheet = .voice })
             .accessibilityAction(named: "Voice search") { state.sheet = .voice }
         if axis == .horizontal { Spacer(minLength: 0) }
@@ -154,8 +157,8 @@ struct BarRow<Content: View>: View {
     var body: some View {
         HStack(spacing: 0) { content }
             .frame(height: WindowLayout.barButtonHeight)
-            // iPad windows have a resize handle in the corner.
-            .padding(.horizontal, layout.isWide ? 30 : 18)
+            // Clear of the curved corners, and of the resize handle in iPad windows.
+            .padding(.horizontal, layout.isWide ? 36 : 30)
             .padding(.top, 12)
             .padding(.bottom, layout.barBottomPadding)
     }

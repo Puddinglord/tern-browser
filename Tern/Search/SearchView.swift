@@ -28,16 +28,15 @@ struct SearchView: View {
     var body: some View {
         ZStack {
             if !canDismiss { emptyState }
-            BottomPanel(layout: layout, tint: tint, onDismiss: canDismiss ? { dismiss() } : nil, canDrag: isResting) {
-                VStack(spacing: 6) {
-                    field
-                    ScrollView { results.padding(.vertical, 4) }
-                        // One height for everything, so the panel holds still while typing.
-                        .frame(height: layout.size.height < 500 ? 96 : 250)
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollDismissesKeyboard(.never)
-                        .scrollIndicators(.hidden)
-                }
+            BottomPanel(layout: layout, tint: tint, onDismiss: canDismiss ? { dismiss() } : nil, canDrag: isResting, contentScrolls: true) {
+                field
+            } content: {
+                ScrollView { results.padding(.bottom, 4) }
+                    // One height for everything, so the panel holds still while typing.
+                    .frame(height: layout.size.height < 500 ? 96 : 250)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDismissesKeyboard(.never)
+                    .scrollIndicators(.hidden)
             }
             // Private searches look different from the first moment.
             .environment(\.colorScheme, isPrivate ? .dark : colorScheme)
@@ -111,8 +110,6 @@ struct SearchView: View {
         .padding(.trailing, 6)
         .frame(minHeight: 48)
         .fixedSize(horizontal: false, vertical: true)
-        .chromeShape()
-        .padding(.horizontal, 14)
     }
 
     // MARK: Below the field
@@ -252,13 +249,13 @@ struct SearchView: View {
     private func finish() {
         isFocused = false
         state.deck.dismiss()
-        state.closeSearch()
+        state.closePanel()
     }
 
     private func dismiss() {
         guard canDismiss else { return }
         isFocused = false
-        state.closeSearch()
+        state.closePanel()
     }
 
     private func checkClipboard() async {

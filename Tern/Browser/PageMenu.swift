@@ -23,7 +23,11 @@ struct PageMenu: View {
 
     var body: some View {
         BottomPanel(layout: layout, tint: tab?.isPrivate == true ? .systemIndigo : SiteIcons.shared.tint(for: url?.displayHost),
-                    onDismiss: dismiss) {
+                    showsGrabber: true, onDismiss: dismiss, contentScrolls: (height ?? 0) > room) {
+            ZStack {
+                if showsDisplayOptions { displayHeader.transition(.blurReplace) } else { addressBar.transition(.blurReplace) }
+            }
+        } content: {
             ScrollView {
                 ZStack(alignment: .top) {
                     if showsDisplayOptions {
@@ -40,16 +44,18 @@ struct PageMenu: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
-            .frame(height: min(height ?? 400, layout.size.height - layout.insets.top - layout.insets.bottom - 40))
+            .frame(height: min(height ?? 400, room))
         }
         // The menu belongs to the page, so it's light or dark with it.
         .environment(\.colorScheme, tab?.page?.scheme ?? colorScheme)
         .sensoryFeedback(.success, trigger: favoritesAdded)
     }
 
+    /// The most the part under the address can take up.
+    private var room: CGFloat { layout.size.height - layout.insets.top - layout.insets.bottom - 110 }
+
     private var main: some View {
         VStack(spacing: 14) {
-            addressBar
             tiles
             row("Display Options", icon: .textSize, leadsOn: true) { withAnimation(.snappy(duration: 0.25)) { showsDisplayOptions = true } }
                 .chromeShape(Self.rowShape)
@@ -63,19 +69,23 @@ struct PageMenu: View {
         }
     }
 
+    private var displayHeader: some View {
+        Button { withAnimation(.snappy(duration: 0.25)) { showsDisplayOptions = false } } label: {
+            HStack(spacing: 0) {
+                Icon.back.image.font(.body).foregroundStyle(.icon).frame(width: 44)
+                Text("Display Options").font(.body.weight(.medium)).frame(maxWidth: .infinity)
+                Color.clear.frame(width: 44, height: 1)
+            }
+            .padding(.horizontal, 6)
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Goes back to the page menu")
+    }
+
     private var displayOptions: some View {
         VStack(spacing: 14) {
-            Button { withAnimation(.snappy(duration: 0.25)) { showsDisplayOptions = false } } label: {
-                HStack(spacing: 8) {
-                    Icon.back.image.font(.body).foregroundStyle(.icon).frame(width: 44)
-                    Text("Display Options").font(.headline)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 48)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Goes back to the page menu")
             group {
                 if Summarizer.isAvailable {
                     row("Reader", icon: .reader, action: openReader)
@@ -162,7 +172,6 @@ struct PageMenu: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 6)
-        .chromeShape()
     }
 
     private func barButton(_ title: LocalizedStringKey, icon: Icon, isEnabled: Bool = true, action: @escaping () -> Void) -> some View {
@@ -306,7 +315,7 @@ struct PageMenu: View {
         }
     }
 
-    private func dismiss() { state.closeMenu() }
+    private func dismiss() { state.closePanel() }
 
     /// Lets the panel get out of the way first.
     private func afterDismissing(_ action: @escaping () -> Void) {

@@ -16,7 +16,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 
 ### Browsing
 - The page sits between the status bar and the toolbar. Anything a site pins to the bottom stays above the toolbar. The status bar area is one solid color, matched to whatever the page shows right below it: its header, its background, or the average of a photo at the top. It follows the page while scrolling, and the clock turns light or dark to stay readable. Cards in the stack keep the same color. Pages always start below it, even ones that ask for the whole screen. With a rail there is no bar.
-- The toolbar is a solid bar along the bottom edge. It's light or dark with the page, not the phone, and a hint of the site's own color (the strongest one in its icon) rises from the bottom. Three controls, the outer ones in the corners on every width:
+- The toolbar is a solid bar along the bottom edge. It's light or dark with the page, not the phone, and a hint of the site's own color (the strongest one in its icon) rises from the bottom. Three controls, the outer ones toward the corners, with room between them and the rounded edges of the screen:
   - Left: the two tabs used before this one, as tiny tilted pages, with a quiet count beside them (Arc had no count, which reviewers flagged).
   - Center: a wide "+" for a new search.
   - Right: a round arrow that opens the page menu.
@@ -30,6 +30,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - Below the empty field: Paste and Go or Paste and Search when the clipboard holds text (Arc lacked this), favorites as a row of site icons, then the last few pages visited.
 - As you type: open tabs with "Switch to Tab", favorites and history, then search suggestions with the typed part in gray so the new words stand out. "Browse for Me" sits at the end of each search where it's available.
 - The panel keeps one height, so it holds still while typing.
+- Panels open out of "+". The button widens into the panel's top row on the way up, and turns back into "+" on the way down. A drag anywhere on the panel moves it, following the finger all the way to the button. Letting go early springs it back open. With Reduce Motion it fades.
 - Results always open in a new tab. Dismiss by swiping down or tapping outside.
 
 ### Page menu (chevron)
