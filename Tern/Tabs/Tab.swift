@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 @Observable
 final class Tab: Identifiable {
@@ -9,6 +9,8 @@ final class Tab: Identifiable {
     var lastActive: Date
     var snapshotVersion = 0
     var flock: Flock?
+    /// What the page shows along its top edge. Kept here so it outlasts the web view.
+    var topColor: UIColor?
 
     /// The live web view. Only the most recent tabs have one.
     var page: PageController?

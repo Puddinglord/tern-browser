@@ -34,6 +34,8 @@ final class PageController: NSObject {
     @ObservationIgnored private var scrollTravel = 0.0
     @ObservationIgnored private var failedURL: URL?
     @ObservationIgnored private var lastRecordedURL: URL?
+    @ObservationIgnored private var topColorTask: Task<Void, Never>?
+    @ObservationIgnored private var needsTopColor = false
 
     init(tab: Tab, store: TabStore, configuration: WKWebViewConfiguration) {
         self.tab = tab
@@ -64,9 +66,17 @@ final class PageController: NSObject {
         pinch.delegate = self
         webView.addGestureRecognizer(pinch)
 
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        webView.addGestureRecognizer(tap)
+
         observe()
         webView.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: WKWebView, _) in
-            Task { await self?.updateDarkening() }
+            Task {
+                await self?.updateDarkening()
+                self?.followTopColor()
+            }
         }
     }
 
@@ -159,8 +169,69 @@ final class PageController: NSObject {
         let configuration = WKSnapshotConfiguration()
         configuration.snapshotWidth = NSNumber(value: webView.bounds.width * 0.6)
         configuration.afterScreenUpdates = false
-        return try? await webView.takeSnapshot(configuration: configuration)
+        guard let image = try? await webView.takeSnapshot(configuration: configuration) else { return nil }
+        return coverStatusBar(in: image)
     }
+
+    // MARK: Status bar color
+
+    /// Looks at the top edge now, and again once menus and animations have settled.
+    func followTopColor() {
+        Task { [weak self] in
+            for delay in [0, 350, 900] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                self?.updateTopColor()
+            }
+        }
+    }
+
+    /// Matches the status bar to whatever the page shows right below it. Safe to call on every scroll step.
+    private func updateTopColor() {
+        needsTopColor = true
+        guard topColorTask == nil else { return }
+        topColorTask = Task { [weak self] in
+            while self?.needsTopColor == true {
+                self?.needsTopColor = false
+                await self?.readTopColor()
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+            self?.topColorTask = nil
+        }
+    }
+
+    private func readTopColor() async {
+        let top = webView.safeAreaInsets.top, scrollView = webView.scrollView
+        let offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+        // While the page is pulled down, the edge shows the space above it.
+        guard webView.window != nil, top > 0, webView.bounds.width > 0, hasPainted, loadError == nil, offset > -1 else { return }
+        let configuration = WKSnapshotConfiguration()
+        // Tall enough to see past a thin reading progress line.
+        configuration.rect = CGRect(x: 0, y: top, width: webView.bounds.width, height: 12)
+        configuration.afterScreenUpdates = false
+        let current = commits
+        guard let image = try? await webView.takeSnapshot(configuration: configuration).cgImage, current == commits else { return }
+        let pixels = EdgeColor.pixels(in: image)
+        guard !pixels.isEmpty else { return }
+        // A photo at the top of a page gets its average. One scrolling past would only make the color flicker.
+        let color = EdgeColor.color(of: pixels, mixed: offset < 40).map { UIColor($0) }
+        if tab.topColor != color { tab.topColor = color }
+    }
+
+    /// Paints the status bar's color into a saved picture, so cards look like the page did.
+    private func coverStatusBar(in image: UIImage) -> UIImage {
+        let top = webView.safeAreaInsets.top
+        guard top > 0, let color = tab.topColor ?? pageColor else { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { context in
+            image.draw(at: .zero)
+            color.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: image.size.width, height: top * image.size.width / webView.bounds.width))
+        }
+    }
+
+    @objc private func handleTap() { followTopColor() }
 
     // MARK: Dark pages
 
@@ -310,11 +381,15 @@ extension PageController: WKNavigationDelegate {
         guard current == commits else { return }
         hasPainted = true
         needsCover = false
+        followTopColor()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         // Look again now that the styles are in.
-        Task { await updateDarkening() }
+        Task {
+            await updateDarkening()
+            followTopColor()
+        }
         webView.scrollView.refreshControl?.endRefreshing()
         store?.save()
         guard let url = webView.url, !tab.isPrivate else { return }
@@ -421,6 +496,7 @@ extension PageController: UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        updateTopColor()
         let offset = scrollView.contentOffset.y
         let change = offset - lastScrollOffset
         lastScrollOffset = offset

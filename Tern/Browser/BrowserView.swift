@@ -36,7 +36,6 @@ struct BrowserView: View {
                 .opacity(deck.isAllVisible ? 1 : 0)
             }
             if let hero = deck.hero { heroImage(hero) }
-            if layout.rail == nil, !deck.isActive { statusBarFade }
 
             if store.selected != nil {
                 controls.frame(width: layout.size.width, height: layout.size.height, alignment: barAlignment)
@@ -44,6 +43,7 @@ struct BrowserView: View {
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .clipped()
+        .statusBarText(on: deck.isActive || state.search != nil ? nil : statusBarColor)
         .sensoryFeedback(.impact(weight: .light), trigger: cycles + deck.steps)
         .sensoryFeedback(.impact(weight: .medium), trigger: store.recentlyClosed.count) { $1 > $0 }
         .sensoryFeedback(.selection, trigger: deck.focusedIndex) { _, _ in deck.isOpen && !deck.showsAll }
@@ -83,6 +83,7 @@ struct BrowserView: View {
             PageHost(webView: page?.webView, toolbarHeight: isToolbarSmall ? 0 : layout.toolbarInset)
                 // The rail is beside the page, so the page must not stretch under it.
                 .ignoresSafeArea(edges: layout.rail == nil ? .all : .vertical)
+            if layout.rail == nil { statusBar }
             if let tab = store.selected {
                 if page?.needsCover == true || coveredTab == tab.id {
                     TabSnapshot(tab: tab, showsPlaceholder: false).allowsHitTesting(false)
@@ -121,19 +122,24 @@ struct BrowserView: View {
         }
     }
 
-    /// Keeps the clock readable over a page that scrolls underneath it.
-    private var statusBarFade: some View {
-        let color = page?.pageColor ?? .systemBackground
-        return Rectangle()
-            .fill(.ultraThinMaterial)
-            .overlay(Color(uiColor: color).opacity(0.5))
-            // Match the page rather than the system, so dark mode doesn't grey out a light page.
-            .environment(\.colorScheme, color.isDark ? .dark : .light)
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
-                                 startPoint: .top, endPoint: .bottom))
-            .frame(width: layout.size.width, height: layout.insets.top + 8)
+    /// Solid, so the page doesn't show above its own header.
+    private var statusBar: some View {
+        Color(uiColor: statusBarColor)
+            .animation(.easeInOut(duration: 0.2), value: statusBarColor)
+            // Another tab's color belongs to another page, so it doesn't blend.
+            .id(store.selectedID)
+            .frame(height: layout.insets.top)
+            .frame(maxHeight: .infinity, alignment: .top)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    private var statusBarColor: UIColor {
+        guard page?.loadError == nil else { return .systemBackground }
+        let color = store.selected?.topColor ?? page?.pageColor ?? .systemBackground
+        if #available(iOS 27.0, *) { return color }
+        // Before iOS 27 the clock only follows light and dark mode, so skip colors it can't be read on.
+        return color.isDark == (colorScheme == .dark) ? color : .systemBackground
     }
 
     private func heroImage(_ hero: TabDeck.Hero) -> some View {
@@ -216,16 +222,28 @@ struct BrowserView: View {
 /// Puts a bar at the bottom of the screen, or upright in the rail.
 struct BarPlacement: ViewModifier {
     let layout: WindowLayout
-    /// The small bar drops to the very bottom, beside the home indicator's space.
+    /// The small bar stays above the safe area, so reaching for it doesn't swipe the app away.
     var isSmall = false
 
     func body(content: Content) -> some View {
         if layout.rail == nil {
-            content.padding(.bottom, isSmall ? max(layout.insets.bottom - 22, 8) : max(layout.insets.bottom - 6, 10))
+            content.padding(.bottom, isSmall ? max(layout.insets.bottom, 12) : max(layout.insets.bottom - 6, 10))
         } else {
             content
                 .frame(width: layout.railWidth)
                 .padding(.bottom, max(layout.insets.bottom, 18))
+        }
+    }
+}
+
+private extension View {
+    /// Keeps the clock readable on a color. Nil follows light and dark mode.
+    @ViewBuilder
+    func statusBarText(on color: UIColor?) -> some View {
+        if #available(iOS 27.0, *) {
+            toolbarColorScheme(color.map { $0.isDark ? .dark : .light }, for: .statusBar)
+        } else {
+            self
         }
     }
 }

@@ -15,13 +15,13 @@ Timing and size values here are starting points. Tune them on a real device, sid
 ## Screens
 
 ### Browsing
-- Web content runs edge to edge under the status bar and the toolbar.
+- Web content runs edge to edge under the toolbar. The status bar area is one solid color, matched to whatever the page shows right below it: its header, its background, or the average of a photo at the top. It follows the page while scrolling, and the clock turns light or dark to stay readable. Cards in the stack keep the same color. With a rail there is no bar.
 - Collapsed toolbar, floating at the bottom on a glass capsule, three controls:
   - Left: tab button. Shows small stacked previews of the two previous tabs, plus a tab count badge (Arc had no count, which reviewers flagged).
   - Center: "+" for new search.
   - Right: chevron that opens the page menu.
 - No address bar in the collapsed state. A thin progress line runs along the top edge of the toolbar while a page loads.
-- Like a tab bar, the toolbar shrinks to a small glass pill with the site's name when scrolling down. It grows back on scroll up, at either end of the page, or with a tap.
+- Like a tab bar, the toolbar shrinks to a small glass pill with the site's name when scrolling down. It grows back on scroll up, at either end of the page, or with a tap. The pill stays above the home indicator's safe area.
 - In dark mode, light pages are darkened one element at a time. Photos, bright colors and parts that are already dark keep their design. It can be turned off everywhere or for one site.
 
 ### Search
