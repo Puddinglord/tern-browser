@@ -74,7 +74,7 @@ struct PageMenu: View {
     private func tile(_ title: LocalizedStringKey, icon: Icon, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                icon.image.font(.title2).frame(height: 28)
+                icon.image.font(.title2).foregroundStyle(.icon).frame(height: 28)
                 Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
@@ -111,7 +111,7 @@ struct PageMenu: View {
 
     private func barButton(_ title: LocalizedStringKey, icon: Icon, isEnabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            icon.image.font(.body.weight(.medium)).frame(width: 46, height: 52).contentShape(.rect)
+            icon.image.font(.title3).foregroundStyle(.icon).frame(width: 46, height: 52).contentShape(.rect)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .disabled(!isEnabled)
@@ -130,7 +130,7 @@ struct PageMenu: View {
             if let item { store.context.delete(item) } else if let tab { store.saveForLater(tab) }
             dismiss()
         } label: {
-            Label { Text(item == nil ? "Add to Reading List" : "Remove from Reading List") } icon: { Image(systemName: "eyeglasses") }
+            Label(item == nil ? "Add to Reading List" : "Remove from Reading List", icon: .readLater)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(RowLayout())
                 .contentShape(.rect)
@@ -151,11 +151,11 @@ struct PageMenu: View {
         let zoom = tab?.page?.zoom ?? 1
         let label = Label("Page Zoom", icon: .textSize).fixedSize()
         let controls = HStack(spacing: 0) {
-            Button { tab?.page?.changeZoom(by: -1) } label: { Text(verbatim: "−").frame(width: 44, height: 44).contentShape(.rect) }
+            Button { tab?.page?.changeZoom(by: -1) } label: { Icon.zoomOut.image.foregroundStyle(.icon).frame(width: 44, height: 44).contentShape(.rect) }
                 .disabled(zoom == PageController.zoomLevels.first)
                 .accessibilityLabel("Zoom out")
             Text(zoom, format: .percent).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).fixedSize().frame(minWidth: 48)
-            Button { tab?.page?.changeZoom(by: 1) } label: { Text(verbatim: "+").frame(width: 44, height: 44).contentShape(.rect) }
+            Button { tab?.page?.changeZoom(by: 1) } label: { Icon.newTab.image.foregroundStyle(.icon).frame(width: 44, height: 44).contentShape(.rect) }
                 .disabled(zoom == PageController.zoomLevels.last)
                 .accessibilityLabel("Zoom in")
         }
@@ -181,7 +181,7 @@ struct PageMenu: View {
             if isOn { settings.undarkenedHosts.remove(host) } else { settings.undarkenedHosts.insert(host) }
             Task { await tab?.page?.updateDarkening() }
         }) {
-            Label { Text("Darken Light Pages Here") } icon: { Image(systemName: "moon") }
+            Label("Darken Light Pages Here", icon: .darkPage)
         }
         .modifier(RowLayout())
     }
@@ -266,6 +266,7 @@ struct PageMenu: View {
 private struct RowLayout: ViewModifier {
     func body(content: Content) -> some View {
         content
+            .labelStyle(RowLabelStyle())
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .frame(minHeight: 52)

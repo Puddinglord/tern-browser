@@ -5,9 +5,8 @@ square icon is about 71 units wide. Each function gets a Pen and returns layers,
 [("secondary", [outline, ...]), ("primary", [outline, ...])].
 
 House rules:
-  * One line weight, round joins.
-  * The wing tip: any line that ends in open space tapers to about half its weight.
-  * Arrowheads and chevrons are a pair of wings: two blades bowed slightly outward.
+  * One chunky line with round ends and round joins, the same width from end to end.
+  * Arrowheads and chevrons are two straight lines meeting at a right angle.
 """
 from math import cos, radians, sin, sqrt
 
@@ -22,11 +21,10 @@ class Pen:
     def __init__(self, name):
         i = {"Ultralight": 0, "Regular": 1, "Black": 2}[name]
         self.i = i
-        self.w = (2.2, 7.2, 13.6)[i]      # shapes
-        self.f = (2.4, 8.6, 16.6)[i]      # free lines: plus, close, chevrons
-        self.thin = (2.2, 7.0, 11.2)[i]   # crowded interiors
-        self.tip = (0.75, 0.5, 0.5)[i]    # wing tip
-        self.end = (0.8, 0.62, 0.62)[i]   # wing tip on short or free-standing lines
+        self.w = (3.0, 11.0, 15.5)[i]     # shapes
+        self.f = (3.2, 13.0, 18.5)[i]     # free lines: plus, close, chevrons
+        self.thin = (3.0, 9.8, 12.5)[i]   # crowded interiors
+        self.tip = self.end = 1.0         # lines keep their width to the end
         self.g = (-1.8, 0.0, 2.2)[i]      # how much outlines grow on each side
 
     def pick(self, *values):
@@ -35,7 +33,7 @@ class Pen:
     def line(self, path, w=None, start=1.0, end=1.0, run=None, pieces=3):
         return stroke(path, w or self.w, start, end, run, pieces)
 
-    def wings(self, tip, ahead, reach, spread=45, w=None, bow=0.045):
+    def wings(self, tip, ahead, reach, spread=45, w=None, bow=0):
         """Arrowhead at `tip` pointing along `ahead` (degrees)."""
         out = []
         for side in (1, -1):
@@ -60,19 +58,19 @@ def mark(p):
 
 
 def newTab(p):
-    r = p.pick(30, 32, 34) - p.f * p.end / 2
+    r = p.pick(32, 37, 39) - p.f * p.end / 2
     return [("primary", [p.line(line((0, 0), polar((0, 0), r, a)), p.f, end=p.end, run=r) for a in (0, 90, 180, 270)])]
 
 
 def close(p):
-    r = p.pick(28.5, 30.5, 33) * sqrt(2) - p.f * p.end * 0.7
+    r = p.pick(28.5, 32, 34) * sqrt(2) - p.f * p.end * 0.7
     return [("primary", [p.line(line((0, 0), polar((0, 0), r, a)), p.f, end=p.end, run=r) for a in (45, 135, 225, 315)])]
 
 
 def chevron(p, deg):
     x, y = p.pick(29, 31.5, 32), p.pick(15.5, 15.5, 16)
     turn = place(rot=deg)
-    arms = [sweep((0, -y), (s * x, y), s * 1.9) for s in (1, -1)]
+    arms = [line((0, -y), (s * x, y)) for s in (1, -1)]
     return [("primary", [p.line(xf(a, turn), p.f, end=p.end) for a in arms])]
 
 
@@ -116,24 +114,24 @@ def undo(p):
 # ---- page actions
 
 
-def _turn(p, c, r, a0, a1, reach, flip=1):
-    """Circular arrow: tail at a0, arrowhead at a1."""
-    tip = polar(c, r, a1)
-    along = a1 + 90 * flip
-    return [p.line(arc(c, r, a0, a1), start=p.tip, run=r * 1.8, pieces=2)], p.wings(tip, along, reach, 46)
+def _turn(p, r, flip=1):
+    """Most of a circle that ends in an arrowhead at the top. `flip` is -1 to turn the other way."""
+    k = p.pick(0.42, 0.45, 0.47) * r
+    corner, up, side = (r, -k), (r, -r - p.pick(1, 2, 3)), (p.pick(0.46, 0.4, 0.34) * r, -k)
+    ring = arc((0, 0), r, 0, 270) + [((0, -r), (r * 0.3, -r), (r * 0.56, -r * 0.88), (r * 0.76, -r * 0.69))] + line((r * 0.76, -r * 0.69), corner)
+    turn = lambda path: xf(path, lambda q: (flip * q[0], q[1]))
+    return [p.line(turn(ring), pieces=2), p.line(turn(line(corner, up))), p.line(turn(line(corner, side)))]
 
 
 def reload(p):
-    ring, head = _turn(p, (0, 2), 30 + p.g, 8, 322, p.pick(19, 20, 23))
-    return [("primary", ring + head)]
+    return [("primary", _turn(p, p.pick(33, 33, 34)))]
 
 
 def history(p):
-    ring, head = _turn(p, (2, 2), 32 + p.g, 176, -146, p.pick(16, 16.5, 20), -1)
-    c = (2, 2)
-    hands = [p.line(line(c, (2, 2 - p.pick(18, 17, 15.5))), p.thin, end=p.end),
-             p.line(line(c, polar(c, p.pick(15, 14.5, 14), 32)), p.thin, end=p.end)]
-    return [("secondary", ring + head), ("primary", hands)]
+    r = p.pick(33, 34, 35)
+    hands = [p.line(line((0, 0), (0, -r * p.pick(0.56, 0.5, 0.44))), p.thin),
+             p.line(line((0, 0), polar((0, 0), r * p.pick(0.5, 0.44, 0.4), 28)), p.thin)]
+    return [("secondary", _turn(p, r, -1)), ("primary", hands)]
 
 
 def share(p):
@@ -158,8 +156,7 @@ def find(p):
     x0, x1, y0, y1 = -32 - p.g, 23, -38 - p.g, 38 + p.g
     c, r = (14, 15), p.pick(14, 14, 14.5)
     page = poly([(x1, p.pick(-10, -11, -15)), (x1, y0), (x0, y0), (x0, y1), (p.pick(3, 1, -4), y1)], 10)
-    words = [p.line(line((x0 + 15 + p.g, -19), (x1 - 14, -19)), p.thin, end=p.end),
-             p.line(line((x0 + 15 + p.g, p.pick(-5, -4, -1)), (x0 + p.pick(30, 27, 21), p.pick(-5, -4, -1))), p.thin, end=p.pick(0.8, 0.62, 0.95))]
+    words = [p.line(line((x0 + 17 + p.g, -18), (x1 - 17, -18)), p.thin)]
     lens = [p.line(arc(c, r, 45, 405), p.thin), p.line(line(polar(c, r + p.thin * 0.4, 45), (36, 37)), p.thin * 1.1, end=p.end)]
     return [("secondary", [p.line(page, start=p.tip, end=p.tip, run=20)] + words), ("primary", lens)]
 
@@ -204,7 +201,7 @@ def edit(p):
 
 
 def _star(p):
-    big, small = 39.5 + p.g, p.pick(18.2, 19, 20)
+    big, small = p.pick(38, 42, 44), p.pick(18.2, 21.5, 23)
     pts = []
     for i in range(5):
         pts += [polar((0, 3), big, -90 + 72 * i), polar((0, 3), small, -54 + 72 * i)]
@@ -246,7 +243,7 @@ def summarize(p):
 def browseForMe(p):
     c, r = (-5, -5), p.pick(30, 30.5, 31)
     h = p.pick(37, 37.5, 38.5)
-    k = p.pick(13.5, 14.5, 15)
+    k = p.pick(13.5, 15.5, 16)
     return [("secondary", [p.line(arc(c, r, 45, 405)), p.line(line(polar(c, r + p.w * 0.4, 45), (h, h)), p.f * 1.1, end=p.tip)]),
             ("primary", [sparkle(c, k, k * 1.14)])]
 
@@ -269,8 +266,8 @@ def textSize(p):
                 p.line(line((x - inner, bar), (x + inner, bar)), min(w, p.thin))]
 
     low = 28 + p.g
-    return [("secondary", letter(-28 - p.g, low, p.pick(13, 13, 13.5), p.pick(30, 30, 31), p.thin)),
-            ("primary", letter(17 + p.g, low, p.pick(24, 24, 24), p.pick(58, 58, 60), p.w))]
+    return [("secondary", letter(-31 - p.g, low, p.pick(13, 12.5, 12.5), p.pick(30, 31, 32), p.pick(3, 8.6, 10.5))),
+            ("primary", letter(18 + p.g, low, p.pick(24, 23, 23), p.pick(58, 58, 60), p.w))]
 
 
 def desktop(p):
@@ -285,7 +282,7 @@ def desktop(p):
 
 def privateTab(p):
     """A mask whose upper corners sweep out like wing tips."""
-    x, top, low = 40.5 + p.g, -21 - p.g * 0.6, 20 + p.g * 0.6
+    x, top, low = 40.5 + p.g, -23 - p.g * 0.6, 23 + p.g * 0.6
 
     def half(s):
         brow = [((0, -10 - p.g), (s * 13, -10 - p.g), (s * 27, -13 - p.g), (s * x, top))]
@@ -293,7 +290,7 @@ def privateTab(p):
                  ((s * 21, low), (s * 12, low), (s * 9, 9), (0, 9))]
         return p.line(brow + cheek)
 
-    ex, rx, ry = 19, p.pick(6.6, 6.2, 5.6), p.pick(3.4, 3.7, 3.5)
+    ex, rx, ry = 19, p.pick(6.6, 6.6, 6), p.pick(3.4, 4.2, 3.9)
     eyes = [solid(xf(arc((0, 0), 1, 0, 360, 90), place(s * ex, 3.5 - p.g * 0.2, s * -14, rx, ry))) for s in (1, -1)]
     return [("secondary", eyes), ("primary", [half(1), half(-1)])]
 
@@ -343,7 +340,7 @@ def shieldOff(p):
 
 def archive(p):
     x, y0, y1 = 35 + p.g, -31 - p.g, 32 + p.g
-    lid = p.pick(17, 17, 20.5)
+    lid = p.pick(17, 19, 21.5)
     top = rect(-x, y0, x, y0 + lid, 6)
     bx = x - 5
     box = poly([(-bx, y0 + lid), (-bx, y1), (bx, y1), (bx, y0 + lid)], 10)
@@ -356,15 +353,15 @@ def archive(p):
 def settings(p):
     """Eight short blades around a ring."""
     n, root, crown = 8, p.pick(32.5, 32.8, 35), p.pick(39, 40.8, 44.5)
-    wide, narrow = p.pick(13, 11.8, 14), p.pick(8, 6.8, 8.6)
+    wide, narrow = p.pick(13, 13, 14.5), p.pick(8, 8, 9)
     pts = []
     for i in range(n):
         a = 360 / n * i - 90
         pts += [polar((0, 0), root, a - wide), polar((0, 0), crown, a - narrow),
                 polar((0, 0), crown, a + narrow), polar((0, 0), root, a + wide)]
     wheel = poly(pts, [2.2, 3, 3, 2.2] * n, closed=True)
-    bore = arc((0, 0), root - p.pick(2.4, 6, 12), 0, 360)
-    return [("primary", [solid(wheel), hole(bore)]), ("secondary", [p.line(arc((0, 0), p.pick(12, 11, 8.5), 0, 360), p.pick(2.2, 6.6, 9))])]
+    bore = arc((0, 0), root - p.pick(3, 10, 14), 0, 360)
+    return [("primary", [solid(wheel), hole(bore)]), ("secondary", [p.line(arc((0, 0), p.pick(12, 11, 8.5), 0, 360), p.pick(3, 8.6, 10))])]
 
 
 def tabs(p):
@@ -372,7 +369,7 @@ def tabs(p):
     x0, x1, y0, y1 = -13 + p.pick(0, 0, 3), 34 + p.g, -20 + p.pick(0, 0, 2), 39 + p.g
     front = rect(x0, y0, x1, y1, 10)
     tilt = place(-32.5 - p.g, -30.5 - p.g, -10)
-    rear = poly([(46, p.pick(13, 11.8, 10.8)), (46, 0), (0, 0), (0, p.pick(52, 50, 44))], 10)
+    rear = poly([(p.pick(40, 36, 34), 0), (0, 0), (0, p.pick(50, 46, 42))], 10)
     return [("secondary", [p.line(xf(rear, tilt), start=p.tip, end=p.tip, run=22)]), ("primary", [p.line(front)])]
 
 
@@ -380,12 +377,48 @@ def warning(p):
     r = 9
     x, top, low = 44 + p.g, -45 - p.g, 32 + p.g * 0.8
     tri = poly([(0, low), (-x, low), (0, top), (x, low), (0, low)], r)
-    bang = line((0, p.pick(-16, -15, -13)), (0, p.pick(9, 7.5, 4)))
+    bang = line((0, p.pick(-16, -15, -13)), (0, p.pick(9, 5, 2)))
     return [("secondary", [p.line(tri)]),
-            ("primary", [p.line(bang, p.pick(2.4, 8, 13), end=p.tip + 0.05), dot((0, p.pick(19.5, 19.5, 19)), p.pick(1.9, 4.4, 6.4))])]
+            ("primary", [p.line(bang, p.pick(3, 9.8, 13)), dot((0, p.pick(19.5, 19.5, 19)), p.pick(2.3, 5.6, 6.8))])]
+
+
+def zoomOut(p):
+    r = p.pick(32, 37, 39) - p.f / 2
+    return [("primary", [p.line(line((-r, 0), (r, 0)), p.f)])]
+
+
+def readLater(p):
+    """Reading glasses."""
+    r, x, y = p.pick(16, 16, 17), p.pick(23, 24.5, 27) + p.g, 8
+    lenses = [p.line(arc((s * x, y), r, 0, 360)) for s in (1, -1)]
+    bridge = [((-(x - r), y - 2), (-5, y - 8), (5, y - 8), (x - r, y - 2))]
+    arms = [p.line([((s * (x + r), y - 1), (s * (x + r), y - 17), (s * (x + r - 4), -27), (s * (x + r - 15), -27))]) for s in (1, -1)]
+    return [("primary", [*lenses, p.line(bridge), *arms])]
+
+
+def darkPage(p):
+    """A crescent moon."""
+    r = p.pick(35, 34, 33)
+    small = r / sqrt(2)
+    crescent = arc((0, 0), r, 45, 270) + arc((r / 2, -r / 2), small, 225, 45) + arc((0, 0), r, 0, 45)
+    return [("primary", [p.line(crescent, pieces=2)])]
+
+
+def extensions(p):
+    """A puzzle piece."""
+    x0, x1, y0, y1 = -34 - p.g, 23 + p.g, -23 - p.g, 34 + p.g
+    k, c = p.pick(11.5, 11.5, 11), (x0 + x1) / 2
+    d = (y0 + y1) / 2
+    out = k * 0.5
+    reach = k * sqrt(0.75)
+    long = poly([(c - reach, y0), (x0, y0), (x0, y1), (x1, y1), (x1, d + reach)], 9)
+    short = poly([(c + reach, y0), (x1, y0), (x1, d - reach)], 9)
+    return [("primary", [p.line(long), p.line(short), p.line(arc((c, y0 - out), k, 150, 390)),
+                         p.line(arc((x1 + out, d), k, 240, 480))])]
 
 
 ALL = {f.__name__: f for f in (
     mark, newTab, menu, search, voice, close, undo, back, forward, reload, share, find, copy, edit, paste,
     openElsewhere, favorite, favoriteFilled, reader, summarize, browseForMe, privateTab, shield, shieldOff,
-    archive, settings, history, tabs, warning, translate, textSize, desktop)}
+    archive, settings, history, tabs, warning, translate, textSize, desktop,
+    zoomOut, readLater, darkPage, extensions)}

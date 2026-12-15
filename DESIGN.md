@@ -101,6 +101,7 @@ Use SwiftUI `.sensoryFeedback`, kept light:
 - Color: mostly neutral. One accent color for selection, the progress line and the tab badge. Default to a calm slate blue (a nod to the tern) and let users change it.
 - Corners: page cards and sheets follow the device's display corner radius.
 - App icon: a simple tern silhouette. See `Design/README.md`.
+- Icons: one chunky, rounded line for all of them, in a soft slate (`.icon`) rather than black, so they're easy to read without shouting. Titles and text stay at full strength. With Increase Contrast on, icons match the text.
 
 ## Discoverability
 

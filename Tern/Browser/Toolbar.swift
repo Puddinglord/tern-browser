@@ -154,7 +154,8 @@ private struct BarButton: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Icons stop growing here so three still fit the bar at the largest text sizes.
-            .font(.title3)
+            .font(.title2)
+            .foregroundStyle(.icon)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: 64, height: 48)
             .contentShape(.rect)

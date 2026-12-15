@@ -1,6 +1,6 @@
 # Tern's look
 
-A tern climbing to the right, drawn in three parts: a pair of swept wings, a forked body and the black cap. Both sides match exactly; the tilt is what gives it movement. The wing's curve sets the style for everything else. `mark.py` holds the only drawing of the bird; the app icon, logo, `tern.mark` symbol and empty screen are all made from it.
+A tern climbing to the right, drawn in three parts: a pair of swept wings, a forked body and the black cap. Both sides match exactly; the tilt is what gives it movement. `mark.py` holds the only drawing of the bird; the app icon, logo, `tern.mark` symbol and empty screen are all made from it.
 
 ## Colors
 
@@ -15,10 +15,11 @@ The app icon's bird is white, with a paler blue on the wings so they sit behind 
 
 ## Icon rules
 
-- **The wing tip.** Any line that ends in open space tapers to a little over half its weight. Closed shapes keep an even line.
-- **Arrowheads and chevrons are a pair of wings:** two blades, bowed slightly outward.
-- Familiar shapes first. The trait goes on the end of a line, never on the idea of the icon.
-- Sizes match SF Symbols at 100 pt: 7.2 line, about 71 wide for squares, 79 for circles, up to 88 tall.
+- **One chunky line.** 11 units wide at 100 pt, about the weight of a bold SF Symbol, with round ends and round joins. It keeps its width from end to end.
+- Arrowheads and chevrons are two straight lines meeting at a right angle.
+- Crowded interiors, such as the hands of a clock, use a slightly thinner line (`thin`). Lines that stand alone, such as plus and chevrons, use a slightly thicker one (`f`).
+- Familiar shapes first, simple enough to read at 22 pt. Leave out a detail before making it thinner.
+- Sizes are close to SF Symbols at 100 pt: about 75 wide for squares, 80 for circles, up to 90 tall.
 - Layers: the part that carries the meaning is `primary`, its container is `secondary`.
 
 ## Add an icon

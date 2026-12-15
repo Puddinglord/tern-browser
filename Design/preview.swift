@@ -16,6 +16,7 @@ let peers = [
     "shield": "shield", "shieldOff": "shield.slash", "archive": "archivebox", "settings": "gearshape",
     "history": "clock.arrow.circlepath", "tabs": "square.stack", "warning": "exclamationmark.triangle",
     "translate": "globe", "textSize": "textformat.size", "desktop": "laptopcomputer",
+    "zoomOut": "minus", "readLater": "eyeglasses", "darkPage": "moon", "extensions": "puzzlepiece.extension",
 ]
 
 func rgb(_ hex: Int) -> NSColor {

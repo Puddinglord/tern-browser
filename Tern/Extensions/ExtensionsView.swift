@@ -56,7 +56,7 @@ struct ExtensionIcon: View {
         if let image {
             Image(uiImage: image).resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
         } else {
-            Image(systemName: "puzzlepiece.extension").font(.title3).frame(width: 28, height: 28).accessibilityHidden(true)
+            Icon.extensions.image.font(.title3).foregroundStyle(.icon).frame(width: 28, height: 28).accessibilityHidden(true)
         }
     }
 }

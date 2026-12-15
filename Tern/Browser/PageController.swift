@@ -468,13 +468,13 @@ extension PageController: WKUIDelegate {
     func webView(_ webView: WKWebView, contextMenuConfigurationFor element: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let url = element.linkURL, url.isWebPage else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] suggested in
-            let open = UIAction(title: "Open in New Tab", image: UIImage(systemName: "plus.square.on.square")) { _ in
+            let open = UIAction(title: "Open in New Tab", image: UIImage(named: "tern.openElsewhere")) { _ in
                 self?.openLink(url, inBackground: false)
             }
-            let background = UIAction(title: "Open in Background", image: UIImage(systemName: "square.stack")) { _ in
+            let background = UIAction(title: "Open in Background", image: UIImage(named: "tern.tabs")) { _ in
                 self?.openLink(url, inBackground: true)
             }
-            let later = UIAction(title: "Add to Reading List", image: UIImage(systemName: "eyeglasses")) { _ in
+            let later = UIAction(title: "Add to Reading List", image: UIImage(named: "tern.readLater")) { _ in
                 self?.store?.saveForLater(url)
             }
             return UIMenu(children: [open, background, later] + suggested)
