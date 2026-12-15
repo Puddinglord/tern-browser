@@ -76,17 +76,17 @@ def layer(name, light, dark, tinted, shadow, translucency=None):
 
 
 def app_icon():
-    """Three sheets of glass over a sky: the wing at the back, the body across it, the cap on top."""
-    cap, body, wing = fitted(1024, 1024, 728, (mark.cap(), mark.body(), mark.wing()), -6, -4)
+    """Three sheets of glass over a sky: the wings at the back, the body across it, the cap on top."""
+    cap, body, wing = fitted(1024, 1024, 730, (mark.cap(), mark.body(), mark.wing()), -10, 10)
     document = {
         "fill-specializations": [
             {"value": sky("#A9C6E0", "#4A6A8B")},
             {"appearance": "dark", "value": sky("#2B3D50", "#0F171F")},
         ],
         "groups": [
-            layer("Cap", {"solid": p3(INK)}, {"solid": p3("#6E97BF")}, 0.5, 0.3),
-            layer("Body", {"solid": p3("#FFFFFF")}, {"solid": p3("#EEF4FA")}, 1, 0.5),
-            layer("Wing", sky("#FFFFFF", "#C9DCEE"), sky("#E6EFF8", "#A9C0D8"), 0.94, 0.5, 0.3),
+            layer("Cap", {"solid": p3(INK)}, {"solid": p3("#6E97BF")}, 0.5, 0.25),
+            layer("Body", {"solid": p3("#FFFFFF")}, {"solid": p3("#EEF4FA")}, 1, 0.45),
+            layer("Wing", sky("#FFFFFF", "#D3E2F0"), sky("#E6EFF8", "#B4C8DC"), 0.92, 0.45, 0.25),
         ],
         "supported-platforms": {"squares": ["iOS"]},
     }

@@ -1,6 +1,6 @@
 # Tern's look
 
-A tern banking into a climb, drawn as three blades: one swept wing, a forked body and the black cap. The wing crosses the body in a single curve, and that curve sets the style for everything else. `mark.py` holds the only drawing of the bird; the app icon, logo, `tern.mark` symbol and empty screen are all made from it.
+A tern climbing to the right, drawn in three parts: a pair of swept wings, a forked body and the black cap. Both sides match exactly; the tilt is what gives it movement. The wing's curve sets the style for everything else. `mark.py` holds the only drawing of the bird; the app icon, logo, `tern.mark` symbol and empty screen are all made from it.
 
 ## Colors
 
@@ -11,7 +11,7 @@ A tern banking into a climb, drawn as three blades: one swept wing, a forked bod
 | Cap | `#14202C` | `#8FB0D0` |
 | App icon sky | `#A9C6E0` to `#4A6A8B` | `#2B3D50` to `#0F171F` |
 
-The app icon's bird is white, with a paler blue on the wing so it sits behind the body.
+The app icon's bird is white, with a paler blue on the wings so they sit behind the body.
 
 ## Icon rules
 
