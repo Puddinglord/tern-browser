@@ -27,22 +27,17 @@ struct WindowLayoutTests {
         var open = layout(951, 669, trailing: 84, rail: .trailing)
         open.fold = CGRect(x: 465, y: 0, width: 20, height: 669)
         #expect(open.isWide)
-        #expect(open.tabColumns == 2)
-        #expect(open.columnsFrame.midX == 475)
-        #expect(open.columnsFrame.maxX == open.pageFrame.maxX)
         #expect(open.pageFrame.maxX - open.searchWidth > 475)
     }
 
     @Test func turnedDuoIgnoresASidewaysFold() {
         var open = layout(669, 951, trailing: 84, rail: .trailing)
         open.fold = CGRect(x: 0, y: 465, width: 669, height: 20)
-        #expect(open.columnsFrame == open.pageFrame)
         #expect(open.searchWidth > 400)
     }
 
-    @Test func padGetsMoreColumns() {
-        #expect(layout(1032, 1376, top: 32, bottom: 20).tabColumns == 3)
-        #expect(layout(1376, 1032, top: 32, bottom: 20).tabColumns == 4)
+    @Test func onlyWideWindowsCountAsWide() {
+        #expect(layout(1032, 1376, top: 32, bottom: 20).isWide)
         #expect(!layout(375, 1032, top: 32, bottom: 20).isWide)
     }
 }

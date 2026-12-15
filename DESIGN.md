@@ -36,14 +36,13 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - Translate replaces the text in place, on the device.
 - Long-press the chevron to go straight to the share sheet.
 
-### Tabs: the stack and flocks
-- Tabs live in **flocks**, which are tab groups that form by themselves: opening a link in a new tab puts both tabs in one. Flocks can also be named, merged by dragging, let loose, closed together, or sorted by topic on the device.
-- **The stack** holds one flock's tabs. It always runs sideways, on every device and screen. Newer cards lie clear, older ones tuck behind with an edge and icon showing. It rests between the last two tabs, so one tap goes back.
-- Pulling the toolbar up lifts the page into the stack under the finger. Swiping sideways slides between tabs without opening it. Pulling further, or tapping the flock's name, shows every flock.
-- Under the cards: the flock's name and a strip of site icons. Run a thumb along the strip to fly through the stack.
-- **All flocks** shows each flock as a fanned row on iPhone, and in columns where there's room.
+### Tabs: the stack
+- Every tab lives in **one stack**, in order of use. There are no tab groups. The stack always runs sideways, on every device and screen. Newer cards lie clear, older ones tuck behind with an edge and icon showing. It rests between the last two tabs, so one tap goes back.
+- Pulling the toolbar up lifts the page into the stack under the finger. Swiping sideways slides between tabs without opening it.
+- Under the cards: a strip of site icons. Run a thumb along the strip to fly through the stack. With many tabs it shows every few icons, so they stay big enough to recognize.
+- Long-press a card to share it, copy its link, or close it, the others, or all tabs.
 - Flick a card up to close it, with a short undo message at the bottom.
-- Bottom row: All Flocks (then Library), "+" and Settings.
+- Bottom row: Library, "+" and Settings.
 - Empty state: drop straight into Search.
 
 ### Library
@@ -58,8 +57,8 @@ One set of rules, driven by the live window size and safe areas, never by device
 
 - **iPhone:** the toolbar floats at the bottom.
 - **iPhone Duo, folded:** the camera and status area sit in a column on one side. The toolbar stands upright in that column, near the thumb, so it never covers the page and doesn't need to shrink. The page's corners are rounded on that side, so a dark page beside a light column looks like a card and not a cut. Tabs and gestures still run sideways, with a shorter swipe since the thumb is at the screen's edge.
-- **iPhone Duo, open:** All flocks is two columns, one on each side of the fold. Search keeps to the half nearest the toolbar, and sheets open on that side so the page stays visible.
-- **iPad:** the toolbar floats at the bottom. All flocks has two to four columns. Several windows, each with its own tabs. Menu bar commands and keyboard shortcuts match Safari's where an equivalent exists, and controls respond to the pointer.
+- **iPhone Duo, open:** the same stack, with room for more cards. Search keeps to the half nearest the toolbar, and sheets open on that side so the page stays visible.
+- **iPad:** the toolbar floats at the bottom. Several windows, each with its own tabs. Menu bar commands and keyboard shortcuts match Safari's where an equivalent exists, and controls respond to the pointer.
 - Folding, opening, rotating or resizing keeps the page, scroll position and whatever is open.
 
 ## Gestures
@@ -67,7 +66,7 @@ One set of rules, driven by the live window size and safe areas, never by device
 | Gesture | Where | Result |
 |---|---|---|
 | Swipe left/right | Toolbar | Slide between tabs |
-| Pull up | Toolbar | Lift the page into the stack, or further for all flocks |
+| Pull up | Toolbar | Lift the page into the stack |
 | Pull down | Stack | Open the middle card |
 | Flick up | Tab button | Toggle to the previous tab |
 | Edge swipe | Page | Back/forward, showing the destination page underneath while dragging |

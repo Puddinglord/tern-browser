@@ -2,7 +2,7 @@ import SwiftUI
 import TipKit
 
 /// Three controls on glass. Runs along the bottom, or upright in iPhone Duo's rail.
-/// With the tabs open, the outer two become All Flocks, or Archive once there, and Settings.
+/// With the tabs open, the outer two become Library and Settings.
 struct Toolbar: View {
     let geometry: DeckGeometry
     /// Shrinks to the site's name while reading, like a tab bar.
@@ -50,11 +50,8 @@ struct Toolbar: View {
     private var buttons: some View {
         BarStack(axis: axis) {
             ZStack {
-                if deck.showsAll {
+                if deck.isOpen {
                     Icon.archive.image.barButton("Library", action: { state.sheet = .library })
-                        .transition(.blurReplace)
-                } else if deck.isOpen {
-                    Icon.tabs.image.barButton("All flocks", action: { deck.showAll(geometry.layout) })
                         .transition(.blurReplace)
                 } else {
                     TabButton()
@@ -64,7 +61,7 @@ struct Toolbar: View {
                 }
             }
             Icon.newTab.image
-                .barButton("New search", action: { state.search = .init(joinsFlock: deck.isOpen && !deck.showsAll) }, longPress: { state.sheet = .voice })
+                .barButton("New search", action: { state.search = .init() }, longPress: { state.sheet = .voice })
                 .accessibilityAction(named: "Voice search") { state.sheet = .voice }
             ZStack {
                 if deck.isOpen {
@@ -106,7 +103,7 @@ struct Toolbar: View {
         DragGesture(minimumDistance: 10)
             .onChanged { value in
                 if !isDragging {
-                    guard store.selected != nil, !deck.showsAll else { return }
+                    guard store.selected != nil else { return }
                     isDragging = true
                     deck.beginDrag(isLifting: abs(value.translation.height) > abs(value.translation.width), scale: geometry.barReach)
                 }

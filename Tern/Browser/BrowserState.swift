@@ -24,8 +24,6 @@ final class BrowserState {
         var text = ""
         /// Editing the current page's address loads in the same tab. A new search opens a new one.
         var replacesCurrentPage = false
-        /// Starts with the new tab set to join the flock on screen.
-        var joinsFlock = false
     }
 
     /// The window's current layout, for actions that start from the menu bar.

@@ -36,7 +36,7 @@ struct BrowserCommands: Commands {
             Button("Close Tab") { if let browser, let tab = browser.store.selected { browser.store.close(tab) } }
                 .keyboardShortcut("w")
                 .disabled(browser?.store.selected == nil)
-            Button("Reopen Closed Tab") { browser?.store.undoClose() }
+            Button("Reopen Closed Tab") { browser?.state.deck.undoClose() }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 .disabled(browser?.store.recentlyClosed.isEmpty != false)
         }

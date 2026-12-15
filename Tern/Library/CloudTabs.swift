@@ -34,7 +34,7 @@ enum CloudTabs {
     /// Shares the saved tabs of every window. Private tabs are never saved, so they can't be shared.
     static func publish(from context: ModelContext, deviceID: String = deviceID, now: Date = .now) {
         let saved = (try? context.fetch(FetchDescriptor<SavedTab>(sortBy: [SortDescriptor(\.lastActive, order: .reverse)]))) ?? []
-        let tabs = saved.prefix(limit).map { SharedTab(url: $0.url, title: $0.title, flock: $0.flockName) }
+        let tabs = saved.prefix(limit).map { SharedTab(url: $0.url, title: $0.title) }
         let records = (try? context.fetch(FetchDescriptor<DeviceTabs>(predicate: #Predicate { $0.deviceID == deviceID }))) ?? []
         records.dropFirst().forEach(context.delete)
         let record = records.first ?? DeviceTabs(deviceID: deviceID, name: UIDevice.current.model)

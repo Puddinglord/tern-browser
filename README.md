@@ -2,7 +2,7 @@
 
 A small, fast, open source browser for iPhone and iPad, inspired by Arc Search. Everything is in reach of your thumb, and it has no accounts, no servers and no tracking.
 
-- **Flocks:** tabs opened from the same page group themselves. Swipe the bar to move between tabs, or pull it up for a stack of cards.
+- **One tab stack:** swipe the bar to move between tabs, or pull it up for a sideways stack of cards. Run a thumb along the site icons to fly through it.
 - **Quiet pages:** ads, trackers and cookie banners are blocked, and light pages turn dark in dark mode.
 - **Page tools:** reader, translate, find, zoom, summaries and voice search, all using what's built into iOS.
 - **Web extensions** from .zip, .xpi and .crx files.

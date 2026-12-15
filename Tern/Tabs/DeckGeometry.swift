@@ -7,16 +7,14 @@ import SwiftUI
 struct DeckGeometry: Equatable {
     static let headerHeight: CGFloat = 44
     static let stripThickness: CGFloat = 44
-    /// Room for the flock's name.
-    static let titleHeight: CGFloat = 34
 
     let layout: WindowLayout
 
     private var page: CGRect { layout.pageFrame }
 
-    /// The space under the cards for the flock's name and site icons, and for the toolbar where it's at the bottom.
+    /// The space under the cards for the strip of site icons, and for the toolbar where it's at the bottom.
     var controlsHeight: CGFloat {
-        max(layout.insets.bottom - 6, 10) + Self.stripThickness + Self.titleHeight
+        max(layout.insets.bottom - 6, 10) + Self.stripThickness + 12
             + (layout.rail == nil ? WindowLayout.barThickness + 12 : 0)
     }
 

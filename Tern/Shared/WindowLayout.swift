@@ -27,7 +27,7 @@ struct WindowLayout: Equatable {
         CGRect(x: rail == .leading ? railWidth : 0, y: 0, width: max(size.width - railWidth, 1), height: max(size.height, 1))
     }
 
-    /// Room for columns, as on iPad and iPhone Duo's inner screen.
+    /// Room for panels beside the page, as on iPad and iPhone Duo's inner screen.
     var isWide: Bool { pageFrame.width >= 560 && size.height >= 500 }
 
     /// The fold's horizontal position, when it runs from top to bottom like the spine of a book.
@@ -35,15 +35,6 @@ struct WindowLayout: Equatable {
         guard let fold, fold.height > fold.width, pageFrame.contains(CGPoint(x: fold.midX, y: pageFrame.midY)) else { return nil }
         return fold.midX
     }
-
-    /// Where the tab columns go. With a spine it's centered on it, so a gap lands there and not a card.
-    var columnsFrame: CGRect {
-        guard let spine else { return pageFrame }
-        let half = min(spine - pageFrame.minX, pageFrame.maxX - spine)
-        return CGRect(x: spine - half, y: 0, width: half * 2, height: pageFrame.height)
-    }
-
-    var tabColumns: Int { spine != nil ? 2 : min(max(Int(pageFrame.width / 320), 2), 4) }
 
     /// The search panel's width. With a spine it keeps to the half nearest the toolbar.
     var searchWidth: CGFloat {

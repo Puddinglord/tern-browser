@@ -2,8 +2,7 @@ import SwiftData
 import SwiftUI
 import WebKit
 
-/// Owns the open tabs of one window. `tabs` runs from least to most recently used, like the iPhone app switcher,
-/// with the tabs of each flock side by side.
+/// Owns the open tabs of one window. `tabs` runs from least to most recently used, like the iPhone app switcher.
 @Observable
 final class TabStore {
     private(set) var tabs: [Tab] = []
@@ -29,18 +28,16 @@ final class TabStore {
 
     var selected: Tab? { tabs.first { $0.id == selectedID } }
 
-    /// The tab used just before the current one, in any flock.
+    /// The tab used just before the current one.
     var previous: Tab? { tabs.filter { $0.id != selectedID }.max { $0.lastActive < $1.lastActive } }
 
     // MARK: Opening and selecting
 
     @discardableResult
-    func open(_ url: URL, isPrivate: Bool = false, inBackground: Bool = false, in flock: Flock? = nil) -> Tab {
+    func open(_ url: URL, isPrivate: Bool = false, inBackground: Bool = false) -> Tab {
         let tab = Tab(url: url, isPrivate: isPrivate)
-        tab.flock = flock
         if inBackground, let selectedIndex {
             tabs.insert(tab, at: selectedIndex)
-            arrange()
             // Start loading now, so the page is ready when someone gets to it.
             makeLive(tab)
             trimLivePages()
@@ -53,15 +50,14 @@ final class TabStore {
         return tab
     }
 
-    /// Opens a link from a page. The two tabs fly together from then on.
+    /// Opens a link from a page.
     func openLink(_ url: URL, from opener: Tab, inBackground: Bool = false) {
-        open(url, isPrivate: opener.isPrivate, inBackground: inBackground, in: flockForLinks(from: opener))
+        open(url, isPrivate: opener.isPrivate, inBackground: inBackground)
     }
 
     /// Opens a tab for a web page that asked for a new window. WebKit loads it.
     func openWindow(with configuration: WKWebViewConfiguration, from opener: Tab) -> WKWebView {
         let tab = Tab(url: nil, isPrivate: opener.isPrivate)
-        tab.flock = flockForLinks(from: opener)
         let page = PageController(tab: tab, store: self, configuration: configuration)
         tab.page = page
         settle()
@@ -87,7 +83,6 @@ final class TabStore {
     func settle(_ tab: Tab? = nil) {
         guard let index = tabs.firstIndex(where: { $0.id == tab?.id ?? selectedID }) else { return }
         if index != tabs.count - 1 { tabs.append(tabs.remove(at: index)) }
-        arrange()
     }
 
     func neighbor(_ offset: Int) -> Tab? {
@@ -102,65 +97,6 @@ final class TabStore {
 
     var selectedIndex: Int? { tabs.firstIndex { $0.id == selectedID } }
 
-    // MARK: Flocks
-
-    /// Flocks and loose tabs, least to most recently used.
-    var groups: [TabGroup] {
-        let sizes = Dictionary(grouping: tabs.compactMap(\.flock), by: \.id).mapValues(\.count)
-        var groups: [TabGroup] = []
-        for tab in tabs.reversed() {
-            // One tab isn't a flock, unless someone made it one.
-            let flock = tab.flock.flatMap { $0.isKept || sizes[$0.id, default: 0] > 1 ? $0 : nil }
-            if let index = groups.firstIndex(where: { $0.flock?.id == flock?.id }) {
-                groups[index].tabs.insert(tab, at: 0)
-            } else {
-                groups.insert(TabGroup(flock: flock, tabs: [tab]), at: 0)
-            }
-        }
-        return groups
-    }
-
-    func group(of tab: Tab?) -> TabGroup? {
-        groups.first { group in group.tabs.contains { $0.id == tab?.id } }
-    }
-
-    func move(_ moving: [Tab], to flock: Flock?) {
-        // A flock someone adds to is one they want to keep.
-        flock?.isKept = true
-        moving.forEach { $0.flock = flock }
-        arrange()
-        save()
-    }
-
-    @discardableResult
-    func makeFlock(_ members: [Tab], named name: String? = nil) -> Flock {
-        let source = members.first { !$0.isPrivate } ?? members.first
-        let flock = Flock(name: name ?? Flock.name(for: source?.url, title: source?.title ?? ""), isKept: true)
-        move(members, to: flock)
-        return flock
-    }
-
-    func rename(_ flock: Flock, to name: String) {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        flock.name = name
-        flock.isKept = true
-        save()
-    }
-
-    private func flockForLinks(from opener: Tab) -> Flock {
-        if let flock = group(of: opener)?.flock { return flock }
-        let flock = Flock(name: Flock.name(for: opener.url, title: opener.title))
-        opener.flock = flock
-        return flock
-    }
-
-    /// Keeps each group's tabs side by side.
-    private func arrange() {
-        let arranged = groups.flatMap(\.tabs)
-        if arranged.map(\.id) != tabs.map(\.id) { tabs = arranged }
-    }
-
     // MARK: Closing
 
     func close(_ tab: Tab) { close([tab]) }
@@ -171,7 +107,6 @@ final class TabStore {
         guard !found.isEmpty else { return }
         discardRecentlyClosed()
         tabs.removeAll { ids.contains($0.id) }
-        arrange()
         found.forEach { tearDown($0.tab) }
         recentlyClosed = found
         if let selectedID, ids.contains(selectedID) {
@@ -185,7 +120,6 @@ final class TabStore {
         guard !recentlyClosed.isEmpty else { return }
         for (tab, index) in recentlyClosed { tabs.insert(tab, at: min(index, tabs.count)) }
         recentlyClosed = []
-        arrange()
         if selectedID == nil, let last = tabs.last { select(last) }
         save()
     }
@@ -251,12 +185,9 @@ final class TabStore {
                 record.title = tab.title
                 record.lastActive = tab.lastActive
                 record.position = position
-                record.setFlock(tab.flock)
             } else {
-                let record = SavedTab(id: tab.id, url: url, title: tab.title,
-                                      lastActive: tab.lastActive, position: position, windowID: windowID)
-                record.setFlock(tab.flock)
-                context.insert(record)
+                context.insert(SavedTab(id: tab.id, url: url, title: tab.title,
+                                        lastActive: tab.lastActive, position: position, windowID: windowID))
             }
         }
         remaining.values.forEach(context.delete)
@@ -270,17 +201,11 @@ final class TabStore {
         let orphans = all.filter { $0.windowID != windowID && !openWindowIDs.contains($0.windowID) }
         orphans.forEach { $0.windowID = windowID }
         let saved = orphans + all.filter { $0.windowID == windowID && !orphans.contains($0) }
-        var flocks: [UUID: Flock] = [:]
         tabs = saved.map { record in
             let tab = Tab(id: record.id, url: record.url, title: record.title, lastActive: record.lastActive)
             tab.snapshotVersion = 1
-            if let id = record.flockID, let name = record.flockName {
-                tab.flock = flocks[id] ?? Flock(id: id, name: name, isKept: record.isFlockKept == true)
-                flocks[id] = tab.flock
-            }
             return tab
         }
-        arrange()
         archiveOldTabs()
         Snapshots.shared.removeAll(except: Set(all.map(\.id)))
         if let last = tabs.last { select(last) }
@@ -303,7 +228,6 @@ final class TabStore {
             self.selectedID = nil
             if let next = tabs.last { select(next) }
         }
-        arrange()
         save()
     }
 

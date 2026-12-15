@@ -229,8 +229,7 @@ extension ExtensionStore: WKWebExtensionControllerDelegate {
         guard let store = (configuration.window as? ExtensionWindow)?.store ?? windows.last(where: { $0.store != nil })?.store,
               let url = configuration.url else { return nil }
         if configuration.shouldBeActive { popup?.dismiss(animated: true) }
-        let flock = (configuration.parentTab as? ExtensionTab)?.tab?.flock
-        return store.open(url, inBackground: !configuration.shouldBeActive, in: flock).extensionTab
+        return store.open(url, inBackground: !configuration.shouldBeActive).extensionTab
     }
 
     func webExtensionController(_ controller: WKWebExtensionController, openOptionsPageFor context: WKWebExtensionContext) async throws {

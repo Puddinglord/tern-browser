@@ -18,24 +18,17 @@ struct BrowserView: View {
     private var deck: TabDeck { state.deck }
     private var geometry: DeckGeometry { DeckGeometry(layout: layout) }
     private var isToolbarSmall: Bool { layout.rail == nil && page?.isToolbarSmall == true && !deck.isActive }
-    private var isStripVisible: Bool { deck.isActive && !deck.showsAll && (deck.focusedGroup?.tabs.count ?? 0) >= 2 }
+    private var isStripVisible: Bool { deck.isActive && store.tabs.count >= 2 }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color(.systemBackground)
 
             railBackground
-            if deck.isActive, !deck.isAllVisible {
+            if deck.isActive {
                 TabStack(geometry: geometry).transition(.opacity)
             }
             livePage
-            if deck.showsAll {
-                Group {
-                    if layout.isWide { TabGrid(layout: layout) } else { FlockList(layout: layout) }
-                }
-                .opacity(deck.isAllVisible ? 1 : 0)
-            }
-            if let hero = deck.hero { heroImage(hero) }
 
             if store.selected != nil {
                 controls.frame(width: layout.size.width, height: layout.size.height, alignment: barAlignment)
@@ -46,8 +39,7 @@ struct BrowserView: View {
         .statusBarText(on: deck.isActive || state.search != nil ? nil : statusBarColor)
         .sensoryFeedback(.impact(weight: .light), trigger: cycles + deck.steps)
         .sensoryFeedback(.impact(weight: .medium), trigger: store.recentlyClosed.count) { $1 > $0 }
-        .sensoryFeedback(.selection, trigger: deck.focusedIndex) { _, _ in deck.isOpen && !deck.showsAll }
-        .sensoryFeedback(.impact(weight: .medium), trigger: deck.isPastStack) { $1 }
+        .sensoryFeedback(.selection, trigger: deck.focusedIndex) { _, _ in deck.isOpen }
         .onChange(of: store.selectedID) { _, id in
             coveredTab = id
             Task {
@@ -142,15 +134,6 @@ struct BrowserView: View {
         return color.isDark == (colorScheme == .dark) ? color : .systemBackground
     }
 
-    private func heroImage(_ hero: TabDeck.Hero) -> some View {
-        SnapshotImage(image: hero.image)
-            .frame(width: hero.frame.width, height: hero.frame.height)
-            .clipShape(.rect(cornerRadius: hero.cornerRadius))
-            .offset(x: hero.frame.minX, y: hero.frame.minY)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
     // MARK: Toolbar
 
     private var barAlignment: Alignment {
@@ -195,19 +178,17 @@ struct BrowserView: View {
         .animation(.snappy(duration: 0.2), value: isVisible)
         .animation(.easeOut(duration: 0.2), value: isStripVisible)
         .animation(.snappy(duration: 0.25), value: deck.isOpen)
-        .animation(.snappy(duration: 0.25), value: deck.showsAll)
     }
 
-    /// The open flock's name and site icons, under its cards.
+    /// The strip of site icons under the cards.
     @ViewBuilder
     private var stackControls: some View {
-        if deck.isOpen, !deck.showsAll { FlockTitle(layout: layout).padding(.bottom, -8).transition(.opacity) }
         if isStripVisible { TabStrip(length: min(layout.pageFrame.width - 32, 520)).transition(.opacity) }
     }
 
     /// Keeps tips and messages clear of the controls.
     private var noticeInset: CGFloat {
-        if deck.isOpen, !deck.showsAll { return geometry.controlsHeight }
+        if deck.isOpen { return geometry.controlsHeight }
         return layout.rail == nil ? max(layout.insets.bottom - 6, 10) + WindowLayout.barThickness + 12 : 24
     }
 

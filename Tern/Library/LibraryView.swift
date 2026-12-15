@@ -91,7 +91,7 @@ struct LibraryView: View {
             if !tabs.isEmpty {
                 Section {
                     ForEach(Array(tabs.enumerated()), id: \.offset) { _, tab in
-                        row(tab.title, tab.url, detail: tab.flock) { open(tab.url) }
+                        row(tab.title, tab.url) { open(tab.url) }
                     }
                 } header: {
                     Text("\(device.name), \(device.updatedAt.formatted(.relative(presentation: .named)))")
@@ -149,13 +149,13 @@ struct LibraryView: View {
 
     // MARK: Rows
 
-    private func row(_ title: String, _ url: URL, detail: String? = nil, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, _ url: URL, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 SiteIcon(url: url, size: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title.isEmpty ? url.displayHost : title).lineLimit(1)
-                    Text([url.displayHost, detail].compactMap(\.self).joined(separator: " · "))
+                    Text(url.displayHost)
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
             }

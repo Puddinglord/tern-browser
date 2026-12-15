@@ -86,7 +86,7 @@ Getting search results for free is the hard part, since search APIs cost money.
 - If PCC isn't available, don't offer this feature (the on-device context is too small).
 
 ### Added since
-- **Flocks:** tab groups that form from links, and a sideways stack for each one. See DESIGN.md.
+- **Tab stack:** every tab in one sideways stack, with a strip of site icons to run a thumb along. No tab groups. See DESIGN.md.
 - **Fuller page menu:** translate, page zoom, desktop site, reading list.
 - **Dark pages:** light pages are darkened in dark mode.
 - **Web extensions:** loaded from .zip, .xpi or .crx files, or from a link to one, with what they can do shown first. They run in WebKit's own extension support and never see private tabs. Safari's installed extensions aren't available to other browsers.

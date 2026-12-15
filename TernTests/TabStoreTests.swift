@@ -68,47 +68,16 @@ struct TabStoreTests {
         #expect(store.recentlyClosed.isEmpty)
     }
 
-    @Test func linksFormFlocks() {
+    @Test func linksOpenNextToThePageTheyCameFrom() {
         let store = makeStore()
         store.open(url("a"))
         let opener = store.open(url("b"))
-        opener.title = "Arctic tern - Wikipedia"
         store.openLink(url("c"), from: opener)
-        #expect(store.groups.map(\.name) == ["Loose Tabs", "Arctic tern"])
         #expect(names(store) == ["a", "b", "c"])
-        store.open(url("d"))
-        #expect(names(store) == ["b", "c", "a", "d"])
-        #expect(store.previous?.url == url("c"))
-    }
-
-    @Test func aFlockOfOneGoesLooseUnlessKept() {
-        let store = makeStore()
-        let opener = store.open(url("a"))
-        store.openLink(url("b"), from: opener)
-        store.close(store.tabs[1])
-        #expect(store.groups.map(\.flock) .allSatisfy { $0 == nil })
-        store.undoClose()
-        #expect(store.groups.first?.flock != nil)
-        store.rename(store.groups[0].flock!, to: "Birds")
-        store.close(store.tabs[1])
-        #expect(store.groups.map(\.name) == ["Birds"])
-    }
-
-    @Test func flocksSurviveARestart() {
-        let store = makeStore()
-        ["a", "b", "c"].forEach { store.open(url($0)) }
-        store.makeFlock([store.tabs[0], store.tabs[2]], named: "Trip")
-        let restored = makeStore()
-        #expect(restored.groups.map(\.name) == ["Loose Tabs", "Trip"])
-        #expect(restored.groups.last?.tabs.map(\.url) == [url("a"), url("c")])
-    }
-
-    @Test func namesFlocksAfterTheirTopic() {
-        #expect(Flock.name(for: URL(string: "https://duckduckgo.com/?q=lisbon%20in+spring"), title: "x") == "Lisbon In Spring")
-        #expect(Flock.name(for: url("a"), title: "Standing desks | The Shop") == "Standing desks")
-        #expect(Flock.name(for: url("a"), title: "Home - Warhammer Community") == "Warhammer Community")
-        #expect(Flock.name(for: url("a"), title: "Home") == "a.invalid")
-        #expect(Flock.name(for: url("a"), title: "") == "a.invalid")
+        #expect(store.previous?.url == url("b"))
+        store.openLink(url("d"), from: store.selected!, inBackground: true)
+        #expect(names(store) == ["a", "b", "d", "c"])
+        #expect(store.selected?.url == url("c"))
     }
 
     @Test func keepsFewWebViewsAlive() {

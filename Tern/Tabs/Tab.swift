@@ -8,7 +8,6 @@ final class Tab: Identifiable {
     var title: String
     var lastActive: Date
     var snapshotVersion = 0
-    var flock: Flock?
     /// What the page shows along its top edge. Kept here so it outlasts the web view.
     var topColor: UIColor?
 

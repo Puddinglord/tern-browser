@@ -10,9 +10,6 @@ final class SavedTab {
     var position: Int
     /// The window the tab belongs to. iPad and iPhone Duo can show several.
     var windowID: String
-    var flockID: UUID?
-    var flockName: String?
-    var isFlockKept: Bool?
 
     init(id: UUID, url: URL, title: String, lastActive: Date, position: Int, windowID: String) {
         self.windowID = windowID
@@ -21,14 +18,6 @@ final class SavedTab {
         self.title = title
         self.lastActive = lastActive
         self.position = position
-    }
-}
-
-extension SavedTab {
-    @MainActor func setFlock(_ flock: Flock?) {
-        flockID = flock?.id
-        flockName = flock?.name
-        isFlockKept = flock?.isKept
     }
 }
 
@@ -92,7 +81,6 @@ final class DeviceTabs {
 nonisolated struct SharedTab: Codable, Hashable {
     var url: URL
     var title: String
-    var flock: String?
 }
 
 @Model

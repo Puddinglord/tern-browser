@@ -13,7 +13,6 @@ struct SearchView: View {
 
     @State private var text = ""
     @State private var isPrivate = false
-    @State private var joinsFlock = false
     @State private var localResults: [Suggestion] = []
     @State private var remoteResults: [String] = []
     @State private var clipboard: ClipboardContent?
@@ -30,13 +29,7 @@ struct SearchView: View {
             VStack(spacing: 12) {
                 if trimmed.isEmpty || isUnedited {
                     if !canDismiss { emptyState }
-                    GlassEffectContainer {
-                        HStack(spacing: 10) {
-                            if let flock, !request.replacesCurrentPage { flockToggle(flock) }
-                            if let clipboard { pasteButton(clipboard) }
-                        }
-                        .padding(.horizontal, 12)
-                    }
+                    if let clipboard { pasteButton(clipboard) }
                     favoritesRow
                 } else {
                     suggestionList
@@ -52,7 +45,6 @@ struct SearchView: View {
         .onAppear {
             text = request.text
             isPrivate = store.selected?.isPrivate == true
-            joinsFlock = request.joinsFlock
             if settings.opensKeyboard || request.replacesCurrentPage { isFocused = true }
         }
         .task { await checkClipboard() }
@@ -166,19 +158,6 @@ struct SearchView: View {
         }
     }
 
-    /// The flock on screen, which a new tab can join.
-    private var flock: Flock? {
-        state.deck.isOpen ? state.deck.flock : store.group(of: store.selected)?.flock
-    }
-
-    private func flockToggle(_ flock: Flock) -> some View {
-        Toggle(isOn: $joinsFlock) {
-            Text(joinsFlock ? "In \(flock.name)" : "Add to \(flock.name)").font(.subheadline.weight(.medium)).lineLimit(1).padding(.horizontal, 6)
-        }
-        .toggleStyle(.button)
-        .buttonStyle(.glass)
-    }
-
     private func pasteButton(_ content: ClipboardContent) -> some View {
         Button(action: paste) {
             Label(content == .link ? "Paste and Go" : "Paste and Search", icon: .paste)
@@ -268,7 +247,7 @@ struct SearchView: View {
         if request.replacesCurrentPage, let page = store.selected?.page {
             page.load(url)
         } else {
-            store.open(url, isPrivate: isPrivate, in: joinsFlock ? flock : nil)
+            store.open(url, isPrivate: isPrivate)
         }
         finish()
     }

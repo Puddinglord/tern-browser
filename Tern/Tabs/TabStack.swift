@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The tabs of one flock as a stack of cards, side by side.
+/// Every open tab as a stack of cards, side by side.
 struct TabStack: View {
     let geometry: DeckGeometry
 
@@ -13,21 +13,19 @@ struct TabStack: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color(.secondarySystemBackground)
-                .onTapGesture { if let tab = store.selected { deck.choose(tab, geometry.layout) } }
+                .onTapGesture { if let tab = store.selected { deck.choose(tab) } }
                 .accessibilityHidden(true)
-            let shown = deck.isOpen ? deck.indices(of: deck.flock) : store.tabs.indices
             ZStack(alignment: .topLeading) {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
                     DeckCard(tab: tab, geometry: geometry,
                              distance: CGFloat(index) - deck.position, lift: deck.fades ? 1 : deck.lift,
-                             isNear: abs(CGFloat(index) - deck.position) < 5, isOpen: deck.isOpen && shown.contains(index)) {
-                        deck.choose(tab, geometry.layout)
+                             isNear: abs(CGFloat(index) - deck.position) < 5, isOpen: deck.isOpen) {
+                        deck.choose(tab)
                     } onClose: {
-                        deck.close([tab], geometry.layout)
+                        deck.close([tab])
                     }
                     // The live page covers its own card until there's a fresh picture of it.
-                    .opacity(!deck.hidesPage && tab.id == store.selectedID || !shown.contains(index) ? 0 : 1)
-                    .allowsHitTesting(shown.contains(index))
+                    .opacity(!deck.hidesPage && tab.id == store.selectedID ? 0 : 1)
                     .zIndex(Double(index))
                 }
             }
@@ -105,7 +103,7 @@ private struct DeckCard: View, Animatable {
         let frame = geometry.frame(distance: distance, lift: lift)
         let size = geometry.cardSize
         let scale = frame.width / size.width
-        TabCard(tab: tab, size: size, closeAxis: .vertical,
+        TabCard(tab: tab, size: size,
                 headerOpacity: min(max(lift * 2 - 1, 0), 1),
                 headerWidth: max(geometry.visibleWidth(distance: distance, lift: lift) / scale - 6, 40),
                 showsClose: distance > -0.4 && distance < 0.7,
@@ -160,31 +158,7 @@ struct LiftedPage: ViewModifier, Animatable {
     }
 }
 
-/// Names the open flock. Leads to all of them.
-struct FlockTitle: View {
-    let layout: WindowLayout
-
-    @Environment(BrowserState.self) private var state
-
-    var body: some View {
-        if let group = state.deck.focusedGroup {
-            Button { state.deck.showAll(layout) } label: {
-                HStack(spacing: 6) {
-                    Text(group.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(group.tabs.count, format: .number).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                }
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .padding(.horizontal, 12)
-                .frame(minHeight: DeckGeometry.titleHeight)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows all flocks")
-        }
-    }
-}
-
-/// Every tab in the flock as a site icon. Run a thumb along it to fly through the stack.
+/// Every tab as a site icon. Run a thumb along it to fly through the stack.
 struct TabStrip: View {
     let length: CGFloat
 
@@ -192,23 +166,26 @@ struct TabStrip: View {
     @Environment(BrowserState.self) private var state
 
     private static let inset: CGFloat = 22
-    /// The tabs of the flock in the middle of the stack.
-    private var range: Range<Int> { state.deck.indices(of: state.deck.focusedGroup?.flock) }
-    private var count: Int { range.count }
+    private var count: Int { store.tabs.count }
     private var spacing: CGFloat { count > 1 ? min((length - Self.inset * 2) / CGFloat(count - 1), 34) : 0 }
     private var stripLength: CGFloat { spacing * CGFloat(count - 1) + Self.inset * 2 }
+    /// With many tabs only every so many get an icon, so the icons stay big enough to recognize.
+    private var step: Int { spacing > 0 ? max(Int((13 / spacing).rounded(.up)), 1) : 1 }
 
     var body: some View {
+        let position = state.deck.position, focused = state.deck.focusedIndex
         ZStack {
-            ForEach(Array(zip(range, store.tabs[range])), id: \.1.id) { index, tab in
-                let distance = abs(CGFloat(index) - state.deck.position)
-                let along = (CGFloat(index - range.lowerBound) - CGFloat(count - 1) / 2) * spacing
-                SiteIcon(url: tab.url, size: 30)
-                    // Icons swell near the thumb, so one is always easy to make out.
-                    .scaleEffect(max(min(spacing * 0.8, 22) / 30, 1 - 0.3 * distance))
-                    .opacity(distance < 0.5 ? 1 : 0.75)
-                    .offset(x: along)
-                    .zIndex(-distance)
+            ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
+                // Distances in icons, not tabs, so the swell looks the same however many there are.
+                let distance = abs(CGFloat(index) - position) / CGFloat(step)
+                if index == focused || (index.isMultiple(of: step) && (step == 1 || distance > 0.6)) {
+                    SiteIcon(url: tab.url, size: 30)
+                        // Icons swell near the thumb, so one is always easy to make out.
+                        .scaleEffect(max(min(spacing * CGFloat(step) * 0.8, 22) / 30, 1 - 0.3 * distance))
+                        .opacity(index == focused ? 1 : 0.75)
+                        .offset(x: (CGFloat(index) - CGFloat(count - 1) / 2) * spacing)
+                        .zIndex(-distance)
+                }
             }
         }
         .frame(width: stripLength, height: DeckGeometry.stripThickness)
@@ -216,7 +193,7 @@ struct TabStrip: View {
         .contentShape(.capsule)
         .gesture(DragGesture(minimumDistance: 0).onChanged { value in
             guard state.deck.isOpen, spacing > 0 else { return }
-            state.deck.scrub(to: CGFloat(range.lowerBound) + (value.location.x - Self.inset) / spacing)
+            state.deck.scrub(to: (value.location.x - Self.inset) / spacing)
         }.onEnded { _ in
             guard state.deck.isOpen else { return }
             state.deck.settleStack(at: state.deck.position.rounded())
@@ -232,6 +209,6 @@ struct TabStrip: View {
     private var accessibilityValue: String {
         let index = state.deck.focusedIndex
         guard store.tabs.indices.contains(index) else { return "" }
-        return String(localized: "\(store.tabs[index].displayTitle), \(index - range.lowerBound + 1) of \(count)")
+        return String(localized: "\(store.tabs[index].displayTitle), \(index + 1) of \(count)")
     }
 }
