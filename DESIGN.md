@@ -1,0 +1,125 @@
+# Design
+
+How Tern Browser should look, move and feel. SPEC.md covers what it does; this covers how. Interaction patterns are modeled on Arc Search. The visual identity is Tern's own: no Arc colors, gradients, icons or artwork.
+
+Timing and size values here are starting points. Tune them on a real device, side by side with Arc Search (the iOS app still runs as a basic browser and can be screen recorded for comparison).
+
+## Principles
+
+1. Speed is the feature. Every transition is short, interruptible and never blocks input. If Tern feels slower than Safari anywhere, that's a bug.
+2. One hand. Every control lives in the bottom third of the screen. Nothing important requires reaching the top.
+3. Get out of the way. While reading, the only chrome is a small toolbar that shrinks to the site's name on scroll.
+4. Native, not themed. System materials (Liquid Glass), custom symbols that behave like SF Symbols, SF Pro, Dynamic Type, light/dark from the system.
+5. Every gesture has a visible way in. Gestures are shortcuts, not the only path, and each one gets a button or menu equivalent.
+
+## Screens
+
+### Browsing
+- Web content runs edge to edge under the status bar and the toolbar.
+- Collapsed toolbar, floating at the bottom on a glass capsule, three controls:
+  - Left: tab button. Shows small stacked previews of the two previous tabs, plus a tab count badge (Arc had no count, which reviewers flagged).
+  - Center: "+" for new search.
+  - Right: chevron that opens the page menu.
+- No address bar in the collapsed state. A thin progress line runs along the top edge of the toolbar while a page loads.
+- Like a tab bar, the toolbar shrinks to a small glass pill with the site's name when scrolling down. It grows back on scroll up, at either end of the page, or with a tap.
+- In dark mode, light pages are darkened one element at a time. Photos, bright colors and parts that are already dark keep their design. It can be turned off everywhere or for one site.
+
+### Search
+- Opens on launch when there are no tabs, and from "+". The keyboard opens automatically (setting to turn this off).
+- Search field sits directly above the keyboard. Favorites sit directly above the field as a row of site icons with names, all within thumb reach.
+- As you type, favorites are replaced by a scrollable suggestion list, closest to the field first: open tabs ("Switch to tab"), history and favorites matches, then search suggestions.
+- Paste and Go / Paste and Search appear when the clipboard holds text (Arc lacked this).
+- Results always open in a new tab. Dismiss by swiping down or tapping outside.
+
+### Page menu (chevron)
+- One compact bottom sheet with everything for the current page. Top to bottom: an address capsule (back, forward, site, copy, reload), four large buttons (Find, Reader, Favorite, Share), a list (reading list, summarize, translate, page zoom, desktop site, darken light pages), blocking for this site, extensions, and Settings.
+- Translate replaces the text in place, on the device.
+- Long-press the chevron to go straight to the share sheet.
+
+### Tabs: the stack and flocks
+- Tabs live in **flocks**, which are tab groups that form by themselves: opening a link in a new tab puts both tabs in one. Flocks can also be named, merged by dragging, let loose, closed together, or sorted by topic on the device.
+- **The stack** holds one flock's tabs. It always runs sideways, on every device and screen. Newer cards lie clear, older ones tuck behind with an edge and icon showing. It rests between the last two tabs, so one tap goes back.
+- Pulling the toolbar up lifts the page into the stack under the finger. Swiping sideways slides between tabs without opening it. Pulling further, or tapping the flock's name, shows every flock.
+- Under the cards: the flock's name and a strip of site icons. Run a thumb along the strip to fly through the stack.
+- **All flocks** shows each flock as a fanned row on iPhone, and in columns where there's room.
+- Flick a card up to close it, with a short undo message at the bottom.
+- Bottom row: All Flocks (then Library), "+" and Settings.
+- Empty state: drop straight into Search.
+
+### Library
+- Three lists with one search field: Reading List, Devices (tabs open on your other devices) and Archive (grouped by day). Tap to open, swipe to delete.
+
+### Settings
+- A standard grouped list. No custom styling needed.
+
+## Screen sizes
+
+One set of rules, driven by the live window size and safe areas, never by device checks.
+
+- **iPhone:** the toolbar floats at the bottom.
+- **iPhone Duo, folded:** the camera and status area sit in a column on one side. The toolbar stands upright in that column, near the thumb, so it never covers the page and doesn't need to shrink. The page's corners are rounded on that side, so a dark page beside a light column looks like a card and not a cut. Tabs and gestures still run sideways, with a shorter swipe since the thumb is at the screen's edge.
+- **iPhone Duo, open:** All flocks is two columns, one on each side of the fold. Search keeps to the half nearest the toolbar, and sheets open on that side so the page stays visible.
+- **iPad:** the toolbar floats at the bottom. All flocks has two to four columns. Several windows, each with its own tabs. Menu bar commands and keyboard shortcuts match Safari's where an equivalent exists, and controls respond to the pointer.
+- Folding, opening, rotating or resizing keeps the page, scroll position and whatever is open.
+
+## Gestures
+
+| Gesture | Where | Result |
+|---|---|---|
+| Swipe left/right | Toolbar | Slide between tabs |
+| Pull up | Toolbar | Lift the page into the stack, or further for all flocks |
+| Pull down | Stack | Open the middle card |
+| Flick up | Tab button | Toggle to the previous tab |
+| Edge swipe | Page | Back/forward, showing the destination page underneath while dragging |
+| Long press | "+" | Voice search (M6) |
+| Long press | Chevron | Share sheet |
+| Flick up | Card in the stack | Close tab |
+| Pinch in | Page | Summarize (M6) |
+
+Edge swipes should start only near the screen edge. Arc users complained that mid-page swipes triggered back by accident.
+
+## Motion
+
+- Use SwiftUI springs everywhere. Starting values: `.spring(duration: 0.3, bounce: 0.1)` for screen transitions, `.snappy(duration: 0.2)` for the toolbar and small controls.
+- Opening and closing the stack is one movement that can be caught and reversed at any point: about 0.3s, carrying on at the finger's speed.
+- All gesture-driven motion follows the finger 1:1 and finishes with velocity, never on a fixed timer.
+- With Reduce Motion on, replace zooms and slides with short crossfades.
+
+## Haptics
+
+Use SwiftUI `.sensoryFeedback`, kept light:
+- Tab cycle on the toolbar: light impact per tab.
+- Closing a tab: medium impact.
+- Snapping to a detent or a card: selection.
+- Adding a favorite: success.
+- No haptics while scrolling pages.
+
+## Visual style
+
+- Materials: Liquid Glass for everything that floats over content: the toolbar, search field, sheets, buttons, tips and toasts. A light tint keeps them readable over busy pages. Let the system handle light/dark.
+- Type: SF Pro through text styles (`.body`, `.subheadline`, etc.) so Dynamic Type works. Chrome stays usable up to the largest accessibility sizes.
+- Icons: Tern's own symbol set (see `Design/README.md`), built as custom symbols so it follows text size and weight. Regular weight, at the same size across the toolbar.
+- Color: mostly neutral. One accent color for selection, the progress line and the tab badge. Default to a calm slate blue (a nod to the tern) and let users change it.
+- Corners: page cards and sheets follow the device's display corner radius.
+- App icon: a simple tern silhouette. See `Design/README.md`.
+
+## Discoverability
+
+Use TipKit for one-time tips, shown at most once each and dismissed after first use:
+- "Swipe the bar to switch tabs" after a third tab opens.
+- "Flick to jump back" for the tab button.
+- "Pinch to summarize" on long article pages (once M6 ships).
+
+## Accessibility
+
+- 44pt minimum touch targets, even inside the small toolbar.
+- VoiceOver labels on every control. Gestures get custom actions (for example "Next tab", "Previous tab", "Close tab").
+- Reader mode and the summary sheet respect Dynamic Type and Bold Text.
+
+## Feels-right checks
+
+Before calling a milestone done, try it on a real iPhone:
+- Tab switcher opens with no dropped frames with 20+ tabs.
+- Every control is reachable one-handed without changing grip.
+- Toolbar never covers a page's own bottom bar or cookie button without a way to reveal it.
+- Side-by-side recording against Arc Search: Tern is as fast or faster.

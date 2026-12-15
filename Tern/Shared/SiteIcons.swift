@@ -1,0 +1,86 @@
+import SwiftUI
+import WebKit
+
+/// Site icons, fetched straight from each site and kept in Caches.
+@Observable
+final class SiteIcons {
+    static let shared = SiteIcons()
+
+    private var icons: [String: UIImage] = [:]
+    @ObservationIgnored private var attempted: Set<String> = []
+    @ObservationIgnored private let folder: URL
+    @ObservationIgnored private let session = URLSession(configuration: .ephemeral)
+
+    private init() {
+        folder = URL.cachesDirectory.appending(path: "SiteIcons", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    func icon(for host: String) -> UIImage? { icons[host] }
+
+    func loadFromDisk(_ host: String) {
+        guard icons[host] == nil, let image = UIImage(contentsOfFile: file(for: host).path()) else { return }
+        icons[host] = image
+    }
+
+    /// Icons from private tabs stay in memory, since a file would reveal the visit.
+    func update(from webView: WKWebView, isPrivate: Bool) {
+        guard let url = webView.url, url.isWebPage, attempted.insert(url.displayHost).inserted else { return }
+        let host = url.displayHost
+        Task {
+            let script = """
+            const links = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')]
+              .filter(link => !/svg/.test(link.type) && !/\\.svg/.test(link.href));
+            const size = link => link.rel.includes('apple') ? 180 : parseInt(link.sizes?.value) || 16;
+            links.sort((a, b) => size(b) - size(a));
+            return links[0]?.href ?? new URL('/favicon.ico', location.href).href;
+            """
+            guard let address = try? await webView.callAsyncJavaScript(script, contentWorld: .defaultClient) as? String,
+                  let iconURL = URL(string: address), iconURL.isWebPage,
+                  let (data, _) = try? await session.data(from: iconURL),
+                  let image = UIImage(data: data), image.size.width > 0 else { return }
+            let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 120, height: 120)) ?? image
+            icons[host] = small
+            if !isPrivate { try? small.pngData()?.write(to: file(for: host), options: .atomic) }
+        }
+    }
+
+    func removeAll() {
+        icons = [:]
+        attempted = []
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    private func file(for host: String) -> URL {
+        folder.appending(path: host.filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" } + ".png")
+    }
+}
+
+struct SiteIcon: View {
+    let url: URL?
+    var size: CGFloat = 28
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let host = url?.displayHost ?? ""
+        Group {
+            if let image = SiteIcons.shared.icon(for: host) {
+                // Many icons are dark drawings made for white, so give them some.
+                Image(uiImage: image).resizable().scaledToFit()
+                    .padding(colorScheme == .dark ? size * 0.08 : 0)
+                    .background(colorScheme == .dark ? Color(white: 0.94) : .clear)
+            } else {
+                Text(host.first.map { String($0).uppercased() } ?? "?")
+                    .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.fill.secondary)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(.rect(cornerRadius: size * 0.24))
+        .accessibilityHidden(true)
+        .task(id: host) { SiteIcons.shared.loadFromDisk(host) }
+    }
+}

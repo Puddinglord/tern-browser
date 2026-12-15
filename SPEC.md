@@ -1,0 +1,96 @@
+# Product spec
+
+An open source, standalone iOS browser inspired by Arc Search (The Browser Company's iPhone app, which loses its AI features and sync in late 2026). The goal is the same fast, uncluttered, bottom-focused browsing experience, without accounts, and without any running costs for the maintainer.
+
+App name: Tern Browser (shown as "Tern" under the app icon)
+
+Layout, motion and visual design are in DESIGN.md.
+
+## Ground rules
+
+- iPhone (every model that runs iOS 26, including iPhone Duo folded and open) and iPad. iOS 26 minimum, using iOS 27 features wherever they help, each with a fallback.
+- No accounts and no backend. Data stays on the device, except what syncs through the person's own iCloud: open tabs, reading list and favorites. Private tabs, history and the archive never leave the device.
+- No running costs. No API keys, no paid APIs, no servers, no analytics or crash-reporting services.
+- AI features may only use Apple's Foundation Models framework: the on-device model, or Apple Foundation Models on Private Cloud Compute (free for developers in the App Store Small Business Program under 2M downloads, with daily usage limits). Every AI feature must be optional, hidden when unavailable, and never block normal browsing.
+- Do not use Arc's name, icons, artwork or branding. "Inspired by Arc Search" in the README is fine.
+- License: MPL-2.0.
+
+## Stack
+
+- Swift 6, SwiftUI for app UI, UIKit for the web view layer (WKWebView hosted through UIViewRepresentable / a container view controller).
+- @Observable models, SwiftData for persistence.
+- XcodeGen (`project.yml`) so the project file is generated, not hand-edited.
+- Swift Testing for model and logic tests.
+- No third-party runtime dependencies unless a milestone below calls for one, and then only with a compatible license.
+
+## What Arc Search did (reference)
+
+- Minimized toolbar docked at the bottom with no visible address bar. Three controls: search/new tab, tab switcher, and a chevron that opens a page menu.
+- Search screen shows favorites just above the keyboard. Typing replaces them with suggestions. Keyboard opens automatically (user can turn this off).
+- Swiping left and right on the bottom bar cycles through recent tabs.
+- Tab switcher looks like the iPhone app switcher: full-height cards scrolling horizontally, oldest on the left. Swipe a card up to close it.
+- Tabs archive themselves after a set time (default one day, configurable). The archive is reachable from the tab switcher and is searchable.
+- Chevron menu: show address bar, add to favorites, website settings, reader mode, find on page, copy URL, share. Long-press the chevron to open the share sheet directly.
+- Built-in blocking for ads, trackers and cookie consent banners.
+- Pinch to Summarize: pinch on a page to get a summary of it.
+- Browse for Me: builds a single answer page from several search results, with linked sources in a carousel near the top.
+- Voice search by holding the new-tab button.
+- Can be set as the default browser.
+
+## Milestones
+
+Build these in order. Each one should leave the app in a working, buildable state.
+
+### M1: Single-tab shell
+- Bottom toolbar (search, tab switcher button, chevron) that collapses while scrolling down and returns on scroll up.
+- Search screen: input field, favorites row above the keyboard (empty state is fine for now), URL vs. search detection, configurable search engine (default DuckDuckGo; also Google, Bing, Kagi, custom template).
+- One WKWebView: load progress, back/forward via edge swipe, pull to refresh, share sheet.
+- Chevron menu with: show address, copy URL, share, find on page (WKWebView find interaction).
+
+### M2: Tabs
+- TabStore owning multiple tabs, each with URL, title, last-active date and snapshot.
+- Keep live WKWebViews for only the few most recent tabs. Tear down the rest and restore from URL on return.
+- App-switcher-style tab switcher with snapshots. Swipe up to close.
+- Swipe left/right on the bottom bar to cycle recent tabs.
+- Links that open new windows open new tabs.
+
+### M3: Persistence, archive, favorites, history
+- SwiftData models for open tabs, archived tabs, favorites and history. Restore open tabs on launch.
+- Auto-archive on foreground based on last-active time. Options: 12 hours, 1 day (default), 1 week, never.
+- Archive view from the tab switcher, searchable, tap to reopen.
+- Favorites: add from the chevron menu, show above the keyboard on the search screen, reorder and delete.
+- History search in suggestions.
+
+### M4: Blocking and reading
+- WKContentRuleList blocking for ads, trackers and cookie banners, compiled from bundled filter lists and cached. Check each list's license and add attribution in the app and README.
+- Per-site toggle to turn blocking off ("website settings").
+- Reader mode.
+
+### M5: Settings and default browser
+- Settings: search engine, archive timing, keyboard auto-open, blocking on/off, clear data.
+- Private tab mode (non-persistent data store, never archived or added to history).
+- Meet Apple's default browser requirements and add the `com.apple.developer.web-browser` entitlement.
+
+### M6: Free AI features
+- Pinch to Summarize: pinch gesture on a page, extract readable text, summarize in a native sheet.
+  - Use Private Cloud Compute when the app has the entitlement and it's available (32K context).
+  - Otherwise fall back to the on-device model (4,096-token context shared by input and output), chunking long pages and summarizing the summaries.
+  - If neither is available, hide the feature.
+  - Handle usage-limit and availability errors with a short message, not a crash or spinner.
+- Voice search using on-device speech recognition.
+
+### M7: Browse for Me (experimental, off by default)
+Getting search results for free is the hard part, since search APIs cost money.
+- Approach: load the user's chosen search engine results page in a hidden WKWebView on the device, take the top ~5 organic links, fetch and extract their text, and summarize them with PCC into a native answer page with a source carousel.
+- Behind a setting labeled experimental. Scraping results pages may break or conflict with a search engine's terms, so keep it isolated and easy to remove.
+- If PCC isn't available, don't offer this feature (the on-device context is too small).
+
+### Added since
+- **Flocks:** tab groups that form from links, and a sideways stack for each one. See DESIGN.md.
+- **Fuller page menu:** translate, page zoom, desktop site, reading list.
+- **Dark pages:** light pages are darkened in dark mode.
+- **Web extensions:** loaded from .zip, .xpi or .crx files, or from a link to one, with what they can do shown first. They run in WebKit's own extension support and never see private tabs. Safari's installed extensions aren't available to other browsers.
+- **iCloud sync:** open tabs of other devices (to look at and open, never merged), reading list and favorites.
+
+## Out of scope
+Accounts, file downloads manager, Call Arc-style phone-to-ear voice answers, any paid or keyed AI provider.

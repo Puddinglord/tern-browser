@@ -1,0 +1,82 @@
+name: Tern
+options:
+  bundleIdPrefix: com.dakotahcote
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Shared.xcconfig
+  Release: Config/Shared.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Tern:
+    type: application
+    platform: iOS
+    sources:
+      - path: Tern
+        excludes: ["App/*.entitlements"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dakotahcote.tern
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: $(TERN_ENTITLEMENTS)
+    info:
+      path: Tern/App/Info.plist
+      properties:
+        CFBundleDisplayName: Tern
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        TernCloudContainer: $(TERN_CLOUD_CONTAINER)
+        UIBackgroundModes: [remote-notification]
+        TernHasPrivateCloudCompute: $(TERN_PRIVATE_CLOUD_COMPUTE)
+        CFBundleURLTypes:
+          - CFBundleURLName: Web page
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [http, https]
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+        NSMicrophoneUsageDescription: Used for voice search, and for websites you allow to use the microphone. Speech is turned into text on your iPhone.
+        NSSpeechRecognitionUsageDescription: Turns your voice into a search on your iPhone.
+        NSCameraUsageDescription: Used only by websites you allow to use the camera.
+        NSLocationWhenInUseUsageDescription: Used only by websites you allow to see your location.
+        NSPhotoLibraryAddUsageDescription: Used to save images from websites to your photo library.
+  TernTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [TernTests]
+    dependencies:
+      - target: Tern
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dakotahcote.tern.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Tern:
+    build:
+      targets:
+        Tern: all
+        TernTests: [test]
+    test:
+      targets: [TernTests]
