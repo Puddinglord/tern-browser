@@ -28,9 +28,9 @@ struct RootView: View {
             .onToolbarEdgeChange { rail = $0 }
 
             if let search = state.search {
-                SearchView(layout: state.layout, request: search)
-                    .transition(.opacity.combined(with: .offset(y: 24)))
+                SearchView(layout: state.layout, request: search).transition(PanelTransition())
             }
+            if state.isMenuOpen { PageMenu(layout: state.layout).transition(PanelTransition()) }
             if let message = store.message { MessageToast(message: message) }
             if scenePhase != .active, store.selected?.isPrivate == true { privacyCover }
         }
@@ -51,7 +51,7 @@ struct RootView: View {
         }
         .onOpenURL(perform: openFromOutside)
         .onChange(of: store.selected == nil, initial: true) { _, isEmpty in
-            if isEmpty, state.search == nil { state.search = .init() }
+            if isEmpty, state.search == nil { state.openSearch() }
         }
         .onChange(of: store.tabs.count, initial: true) { _, count in
             SwipeBarTip.tabCount = count
@@ -82,7 +82,6 @@ struct RootView: View {
     @ViewBuilder
     private func content(for sheet: BrowserState.Sheet) -> some View {
         switch sheet {
-        case .menu: PageMenu()
         case .settings: SettingsView()
         case .library: LibraryView()
         case .voice:
@@ -100,7 +99,8 @@ struct RootView: View {
     private func show(_ url: URL) {
         store.open(url)
         state.deck.dismiss()
-        state.search = nil
+        state.closeMenu()
+        state.closeSearch()
     }
 
     private func openFromOutside(_ url: URL) {
@@ -151,7 +151,7 @@ private struct MessageToast: View {
             .frame(minHeight: 44)
             .readableGlass()
             .padding(.horizontal, 24)
-            .padding(.bottom, WindowLayout.barThickness + 24)
+            .padding(.bottom, 64)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(false)
             .transition(.opacity)

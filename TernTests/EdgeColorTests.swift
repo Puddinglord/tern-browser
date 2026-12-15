@@ -35,4 +35,11 @@ struct EdgeColorTests {
     @Test func nothingDrawnGivesNoColor() {
         #expect(EdgeColor.color(of: [], mixed: true) == nil)
     }
+
+    @Test func iconsGiveTheirStrongestColor() {
+        let white = EdgeColor.Pixel(255, 255, 255), black = EdgeColor.Pixel(0, 0, 0)
+        let red = EdgeColor.Pixel(200, 20, 30), blue = EdgeColor.Pixel(20, 40, 220)
+        #expect(EdgeColor.accent(in: Array(repeating: white, count: 60) + Array(repeating: red, count: 30) + Array(repeating: blue, count: 10)) == red)
+        #expect(EdgeColor.accent(in: Array(repeating: white, count: 50) + Array(repeating: black, count: 50)) == nil)
+    }
 }

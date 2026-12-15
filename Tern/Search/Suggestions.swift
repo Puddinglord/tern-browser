@@ -52,6 +52,17 @@ enum Suggestions {
         return results.filter { $0.url.map { seen.insert($0).inserted } ?? true }
     }
 
+    /// The last few pages visited, for an empty search field. Leaves out the one that's open.
+    static func recent(store: TabStore) -> [Suggestion] {
+        var descriptor = FetchDescriptor<HistoryItem>(sortBy: [SortDescriptor(\.lastVisit, order: .reverse)])
+        descriptor.fetchLimit = 12
+        return ((try? store.context.fetch(descriptor)) ?? []).lazy
+            .compactMap { item in URL(string: item.address).map { (item, $0) } }
+            .filter { $0.1 != store.selected?.url }
+            .prefix(6)
+            .map { Suggestion(title: $0.title.isEmpty ? $1.displayHost : $0.title, detail: $1.displayHost, icon: .history, url: $1, action: .open($1)) }
+    }
+
     /// Ephemeral, so what people type is never cached on disk.
     private static let session = URLSession(configuration: .ephemeral)
 

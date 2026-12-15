@@ -142,33 +142,3 @@ struct FoldedPage: View, Animatable {
             .clipped()
     }
 }
-
-/// Slow-moving sky behind the summary: morning light in light mode, dusk in dark mode.
-struct SummarySky: View {
-    /// Bolder while the page is being read, calmer under text.
-    let isBusy: Bool
-
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var colors: [Color] {
-        let hexes = colorScheme == .dark
-            ? [0x16222F, 0x1D3146, 0x16222F, 0x2C4A69, 0x4A4A6E, 0x7A4F5E, 0x101923, 0x1A2A3B, 0x22303F]
-            : [0xDCE9F5, 0xC3D9EE, 0xE6EEF7, 0x8DB4DA, 0xB7B9E0, 0xF6B9A6, 0xDDE8F4, 0xF5DCD3, 0xEAF1F8]
-        return hexes.map { Color(red: Double($0 >> 16) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255) }
-    }
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isBusy || reduceMotion)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            let x = Float(0.5 + 0.28 * sin(time * 0.9)), y = Float(0.42 + 0.14 * cos(time * 0.7))
-            let left = Float(0.45 + 0.18 * sin(time * 0.6)), right = Float(0.5 + 0.2 * cos(time * 0.8))
-            MeshGradient(width: 3, height: 3, points: [
-                [0, 0], [0.5, 0], [1, 0], [0, left], [x, y], [1, right], [0, 1], [0.5, 1], [1, 1],
-            ], colors: colors)
-        }
-        .overlay { Color(.systemBackground).opacity(isBusy ? 0 : 0.5) }
-        .animation(.easeInOut(duration: 0.8), value: isBusy)
-        .accessibilityHidden(true)
-    }
-}

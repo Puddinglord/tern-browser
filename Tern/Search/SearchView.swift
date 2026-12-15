@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// The search field above the keyboard, with favorites or suggestions above it.
+/// A panel over the page: the search field on top, and favorites, recent pages or suggestions below it.
 struct SearchView: View {
     let layout: WindowLayout
     let request: BrowserState.Search
@@ -9,76 +9,78 @@ struct SearchView: View {
     @Environment(TabStore.self) private var store
     @Environment(BrowserState.self) private var state
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
     @Query(sort: \Favorite.position) private var favorites: [Favorite]
 
     @State private var text = ""
     @State private var isPrivate = false
     @State private var localResults: [Suggestion] = []
     @State private var remoteResults: [String] = []
+    @State private var recent: [Suggestion] = []
     @State private var clipboard: ClipboardContent?
-    @State private var drag: CGFloat = 0
     @FocusState private var isFocused: Bool
 
     private enum ClipboardContent { case link, text }
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canDismiss: Bool { store.selected != nil }
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            background
-            VStack(spacing: 12) {
-                if trimmed.isEmpty || isUnedited {
-                    if !canDismiss { emptyState }
-                    if let clipboard { pasteButton(clipboard) }
-                    favoritesRow
-                } else {
-                    suggestionList
+        ZStack {
+            if !canDismiss { emptyState }
+            BottomPanel(layout: layout, tint: tint, onDismiss: canDismiss ? { dismiss() } : nil, canDrag: isResting) {
+                VStack(spacing: 6) {
+                    field
+                    ScrollView { results.padding(.vertical, 4) }
+                        // One height for everything, so the panel holds still while typing.
+                        .frame(height: layout.size.height < 500 ? 96 : 250)
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollDismissesKeyboard(.never)
+                        .scrollIndicators(.hidden)
                 }
-                field
             }
-            .padding(.bottom, 10)
-            .frame(width: layout.searchWidth)
-            .frame(maxWidth: .infinity, alignment: layout.searchAlignment)
-            .offset(y: max(drag, 0))
+            // Private searches look different from the first moment.
+            .environment(\.colorScheme, isPrivate ? .dark : colorScheme)
         }
-        .simultaneousGesture(dismissGesture)
         .onAppear {
             text = request.text
             isPrivate = store.selected?.isPrivate == true
+            recent = Suggestions.recent(store: store)
             if settings.opensKeyboard || request.replacesCurrentPage { isFocused = true }
         }
         .task { await checkClipboard() }
         .task(id: text) { await updateSuggestions() }
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { dismiss() }
     }
 
-    /// True while the field still shows the address it opened with.
+    private var tint: UIColor? {
+        isPrivate ? .systemIndigo : SiteIcons.shared.tint(for: store.selected?.url?.displayHost)
+    }
+
+    private var results: some View {
+        VStack(spacing: 0) {
+            if isResting {
+                if let clipboard { pasteRow(clipboard) }
+                if !favorites.isEmpty { favoritesRow.padding(.vertical, 8) }
+                ForEach(recent) { suggestion in
+                    SuggestionRow(suggestion: suggestion) { perform(suggestion.action) }
+                }
+            } else {
+                ForEach(suggestions) { suggestion in
+                    SuggestionRow(suggestion: suggestion, typed: trimmed, onBrowse: browse(for: suggestion)) { perform(suggestion.action) }
+                }
+            }
+        }
+    }
+
+    /// Nothing typed yet, or the field still shows the address it opened with.
+    private var isResting: Bool { trimmed.isEmpty || isUnedited }
     private var isUnedited: Bool { request.replacesCurrentPage && text == request.text }
-
-    private var background: some View {
-        Rectangle()
-            .fill(canDismiss ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color(.systemBackground)))
-            .ignoresSafeArea()
-            .contentShape(.rect)
-            .onTapGesture { if canDismiss { dismiss() } else { isFocused = false } }
-            .accessibilityHidden(true)
-    }
 
     // MARK: Field
 
     private var field: some View {
-        HStack(spacing: 4) {
-            Button { isPrivate.toggle() } label: {
-                Icon.privateTab.image
-                    .foregroundStyle(isPrivate ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Private tab")
-            .accessibilityValue(isPrivate ? "On" : "Off")
-            .disabled(request.replacesCurrentPage)
-
-            TextField(isPrivate ? "Search privately" : "Search or enter address", text: $text)
+        HStack(spacing: 0) {
+            TextField(isPrivate ? "Search privately…" : "Search…", text: $text)
                 .focused($isFocused)
                 .keyboardType(.webSearch)
                 .textInputAutocapitalization(.never)
@@ -86,28 +88,34 @@ struct SearchView: View {
                 .submitLabel(.go)
                 .onSubmit(submit)
                 .accessibilityIdentifier("searchField")
+                .frame(maxHeight: .infinity)
 
             if text.isEmpty {
-                Button { state.sheet = .voice } label: {
-                    Icon.voice.image.foregroundStyle(.secondary).frame(width: 44, height: 44)
+                Button { state.sheet = .voice } label: { Icon.voice.image.foregroundStyle(.icon).frame(width: 44, height: 48).contentShape(.rect) }
+                    .accessibilityLabel("Voice search")
+                Button { withAnimation(.snappy(duration: 0.2)) { isPrivate.toggle() } } label: {
+                    Icon.privateTab.image
+                        .foregroundStyle(isPrivate ? AnyShapeStyle(.tint) : AnyShapeStyle(.icon))
+                        .frame(width: 44, height: 48).contentShape(.rect)
                 }
-                .accessibilityLabel("Voice search")
+                .accessibilityLabel("Private tab")
+                .accessibilityValue(isPrivate ? "On" : "Off")
             } else {
-                Button { text = "" } label: {
-                    Icon.close.image.foregroundStyle(.secondary).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Clear text")
+                Button { text = "" } label: { Icon.close.image.font(.subheadline).foregroundStyle(.icon).frame(width: 44, height: 48).contentShape(.rect) }
+                    .accessibilityLabel("Clear text")
             }
         }
         .buttonStyle(.plain)
         .font(.body)
-        .padding(.horizontal, 6)
-        .frame(minHeight: 54)
-        .readableGlass(in: .rect(cornerRadius: 27), tint: isPrivate ? .indigo.opacity(0.3) : nil)
-        .padding(.horizontal, 12)
+        .padding(.leading, 20)
+        .padding(.trailing, 6)
+        .frame(minHeight: 48)
+        .fixedSize(horizontal: false, vertical: true)
+        .chromeShape()
+        .padding(.horizontal, 14)
     }
 
-    // MARK: Above the field
+    // MARK: Below the field
 
     private var favoritesRow: some View {
         ScrollView(.horizontal) {
@@ -123,8 +131,6 @@ struct SearchView: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .frame(height: favorites.isEmpty ? 0 : nil)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func favoriteButton(_ favorite: Favorite) -> some View {
@@ -144,42 +150,36 @@ struct SearchView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 18) {
-            Spacer(minLength: 0)
-            Image("EmptyFlight").resizable().scaledToFit().frame(maxWidth: 170).accessibilityHidden(true)
-            Spacer(minLength: 0)
-            GlassEffectContainer {
-                HStack(spacing: 12) {
-                    Button { state.sheet = .library } label: { Label("Library", icon: .archive) }
-                    Button { state.sheet = .settings } label: { Label("Settings", icon: .settings) }
+        Sky()
+            .ignoresSafeArea()
+            .overlay(alignment: .top) {
+                VStack(spacing: 22) {
+                    HStack {
+                        Button { state.sheet = .library } label: { Icon.archive.image.barCircle() }.accessibilityLabel("Library")
+                        Spacer()
+                        Button { state.sheet = .settings } label: { Icon.settings.image.barCircle() }.accessibilityLabel("Settings")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.icon)
+                    if layout.size.height > 600 {
+                        Image("EmptyFlight").resizable().scaledToFit().frame(maxWidth: 160).accessibilityHidden(true)
+                    }
                 }
-                .buttonStyle(.glass)
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
             }
-        }
+            .ignoresSafeArea(.keyboard)
     }
 
-    private func pasteButton(_ content: ClipboardContent) -> some View {
-        Button(action: paste) {
-            Label(content == .link ? "Paste and Go" : "Paste and Search", icon: .paste)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 6)
-        }
-        .buttonStyle(.glass)
+    private func pasteRow(_ content: ClipboardContent) -> some View {
+        SuggestionRow(suggestion: Suggestion(title: String(localized: content == .link ? "Paste and Go" : "Paste and Search"),
+                                             icon: .paste, action: .search("")), action: paste)
     }
 
-    private var suggestionList: some View {
-        ScrollView {
-            // Reversed, so the best match sits next to the field and the thumb.
-            VStack(spacing: 0) {
-                ForEach(suggestions.reversed()) { suggestion in
-                    SuggestionRow(suggestion: suggestion) { perform(suggestion.action) }
-                }
-            }
-        }
-        .defaultScrollAnchor(.bottom)
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.never)
-        .scrollIndicators(.hidden)
+    /// Opens an answer instead of results, on devices that can write one.
+    private func browse(for suggestion: Suggestion) -> (() -> Void)? {
+        guard case .search(let query) = suggestion.action, settings.browseForMe, BrowseForMe.isAvailable, !isPrivate else { return nil }
+        return { perform(.browseForMe(query)) }
     }
 
     private var suggestions: [Suggestion] {
@@ -188,10 +188,7 @@ struct SearchView: View {
         case .url(let url):
             results.insert(Suggestion(title: trimmed, detail: "Go to site", icon: .openElsewhere, action: .open(url)), at: 0)
         case .search(let query):
-            results.append(Suggestion(title: query, detail: "Search \(settings.searchEngine.name)", icon: .search, action: .search(query)))
-            if settings.browseForMe, BrowseForMe.isAvailable, !isPrivate {
-                results.append(Suggestion(title: query, detail: "Browse for me", icon: .browseForMe, action: .browseForMe(query)))
-            }
+            results.append(Suggestion(title: query, icon: .search, action: .search(query)))
         case nil:
             break
         }
@@ -255,13 +252,13 @@ struct SearchView: View {
     private func finish() {
         isFocused = false
         state.deck.dismiss()
-        withAnimation(.snappy(duration: 0.2)) { state.search = nil }
+        state.closeSearch()
     }
 
     private func dismiss() {
         guard canDismiss else { return }
         isFocused = false
-        withAnimation(.snappy(duration: 0.2)) { state.search = nil }
+        state.closeSearch()
     }
 
     private func checkClipboard() async {
@@ -284,22 +281,6 @@ struct SearchView: View {
         var reordered = favorites
         reordered.swapAt(index, index + offset)
         for (position, item) in reordered.enumerated() { item.position = position }
-    }
-
-    private var dismissGesture: some Gesture {
-        DragGesture(minimumDistance: 20)
-            .onChanged { value in
-                // A drag over suggestions scrolls them instead.
-                guard canDismiss, trimmed.isEmpty || isUnedited else { return }
-                if value.translation.height > abs(value.translation.width) { drag = value.translation.height }
-            }
-            .onEnded { value in
-                if drag > 0, value.predictedEndTranslation.height > 160 {
-                    dismiss()
-                } else {
-                    withAnimation(BrowserState.transition) { drag = 0 }
-                }
-            }
     }
 }
 
@@ -326,29 +307,54 @@ private extension View {
 
 private struct SuggestionRow: View {
     let suggestion: Suggestion
+    var typed = ""
+    var onBrowse: (() -> Void)?
     let action: () -> Void
 
+    private var isOpenTab: Bool { if case .switchTo = suggestion.action { true } else { false } }
+
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                if suggestion.url != nil {
-                    SiteIcon(url: suggestion.url, size: 26)
-                } else {
-                    suggestion.icon.image.foregroundStyle(.secondary).frame(width: 26)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(suggestion.title).font(.body).lineLimit(1)
-                    if let detail = suggestion.detail {
-                        Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 8) {
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    if suggestion.url != nil {
+                        SiteIcon(url: suggestion.url, size: 24)
+                    } else {
+                        suggestion.icon.image.foregroundStyle(.icon).frame(width: 24)
                     }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title).font(.body).lineLimit(suggestion.url == nil ? 2 : 1)
+                        if let detail = suggestion.detail, !isOpenTab {
+                            Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if isOpenTab { pill("Switch to Tab") }
                 }
-                Spacer(minLength: 0)
+                .frame(minHeight: 50)
+                .contentShape(.rect)
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 7)
-            .frame(minHeight: 48)
-            .contentShape(.rect)
+            if let onBrowse { Button(action: onBrowse) { pill("Browse for Me") } }
         }
         .buttonStyle(.plain)
+        .padding(.leading, 22)
+        .padding(.trailing, 16)
+    }
+
+    private func pill(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+            .chromeShape(.rect(cornerRadius: 11))
+            .contentShape(Rectangle().inset(by: -8))
+    }
+
+    /// What's already typed steps back, so the new words stand out.
+    private var title: AttributedString {
+        var title = AttributedString(suggestion.title)
+        guard suggestion.url == nil, suggestion.title.count > typed.count,
+              let range = title.range(of: typed, options: [.anchored, .caseInsensitive]) else { return title }
+        title[range].foregroundColor = .secondary
+        return title
     }
 }

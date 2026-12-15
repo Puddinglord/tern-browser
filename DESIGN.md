@@ -1,6 +1,6 @@
 # Design
 
-How Tern Browser should look, move and feel. SPEC.md covers what it does; this covers how. Interaction patterns are modeled on Arc Search. The visual identity is Tern's own: no Arc colors, gradients, icons or artwork.
+How Tern Browser should look, move and feel. SPEC.md covers what it does; this covers how. Tern recreates Arc Search's layout, motion and feel as closely as it can, because that app is going away. When in doubt, do what Arc Search did. The name, bird, icons, artwork and color palette are Tern's own.
 
 Timing and size values here are starting points. Tune them on a real device, side by side with Arc Search (the iOS app still runs as a basic browser and can be screen recorded for comparison).
 
@@ -8,31 +8,34 @@ Timing and size values here are starting points. Tune them on a real device, sid
 
 1. Speed is the feature. Every transition is short, interruptible and never blocks input. If Tern feels slower than Safari anywhere, that's a bug.
 2. One hand. Every control lives in the bottom third of the screen. Nothing important requires reaching the top.
-3. Get out of the way. While reading, the only chrome is a small toolbar that shrinks to the site's name on scroll.
-4. Native, not themed. System materials (Liquid Glass), custom symbols that behave like SF Symbols, SF Pro, Dynamic Type, light/dark from the system.
+3. Get out of the way. While reading, the only chrome is a low toolbar that slides down to the site's name on scroll.
+4. Native, not themed. The toolbar and panels are solid and tinted like the page, as in Arc Search. Liquid Glass is for small things that float: tips, messages and the strip under the cards. Custom symbols that behave like SF Symbols, SF Pro, Dynamic Type, light/dark from the system.
 5. Every gesture has a visible way in. Gestures are shortcuts, not the only path, and each one gets a button or menu equivalent.
 
 ## Screens
 
 ### Browsing
-- Web content runs edge to edge under the toolbar. The status bar area is one solid color, matched to whatever the page shows right below it: its header, its background, or the average of a photo at the top. It follows the page while scrolling, and the clock turns light or dark to stay readable. Cards in the stack keep the same color. Pages always start below it, even ones that ask for the whole screen. With a rail there is no bar.
-- Collapsed toolbar, floating at the bottom on a glass capsule, three controls:
-  - Left: tab button. Shows small stacked previews of the two previous tabs, plus a tab count badge (Arc had no count, which reviewers flagged).
-  - Center: "+" for new search.
-  - Right: chevron that opens the page menu.
-- No address bar in the collapsed state. A thin progress line runs along the top edge of the toolbar while a page loads.
-- Like a tab bar, the toolbar shrinks to a small glass pill with the site's name when scrolling down. It grows back on scroll up, at either end of the page, or with a tap. The pill stays above the home indicator's safe area.
+- The page sits between the status bar and the toolbar. Anything a site pins to the bottom stays above the toolbar. The status bar area is one solid color, matched to whatever the page shows right below it: its header, its background, or the average of a photo at the top. It follows the page while scrolling, and the clock turns light or dark to stay readable. Cards in the stack keep the same color. Pages always start below it, even ones that ask for the whole screen. With a rail there is no bar.
+- The toolbar is a solid bar along the bottom edge. It's light or dark with the page, not the phone, and a hint of the site's own color (the strongest one in its icon) rises from the bottom. Three controls, the outer ones in the corners on every width:
+  - Left: the two tabs used before this one, as tiny tilted pages, with a quiet count beside them (Arc had no count, which reviewers flagged).
+  - Center: a wide "+" for a new search.
+  - Right: a round arrow that opens the page menu.
+- No address bar. A thin line of light runs along the top edge of the toolbar while a page loads.
+- Scrolling down slides the buttons away and leaves a low strip with the site's name, clear of the home indicator. They return on scroll up, at either end of the page, or with a tap.
 - In dark mode, light pages are darkened one element at a time. Photos, bright colors and parts that are already dark keep their design. It can be turned off everywhere or for one site.
 
 ### Search
-- Opens on launch when there are no tabs, and from "+". The keyboard opens automatically (setting to turn this off).
-- Search field sits directly above the keyboard. Favorites sit directly above the field as a row of site icons with names, all within thumb reach.
-- As you type, favorites are replaced by a scrollable suggestion list, closest to the field first: open tabs ("Switch to tab"), history and favorites matches, then search suggestions.
-- Paste and Go / Paste and Search appear when the clipboard holds text (Arc lacked this).
+- A panel that rises with the keyboard over the dimmed page, tinted like the toolbar. Opens on launch when there are no tabs, and from "+". The keyboard opens automatically (setting to turn this off).
+- The field is at the top of the panel, with voice search and private tab on its right. A private search turns the panel dark and indigo at once.
+- Below the empty field: Paste and Go or Paste and Search when the clipboard holds text (Arc lacked this), favorites as a row of site icons, then the last few pages visited.
+- As you type: open tabs with "Switch to Tab", favorites and history, then search suggestions with the typed part in gray so the new words stand out. "Browse for Me" sits at the end of each search where it's available.
+- The panel keeps one height, so it holds still while typing.
 - Results always open in a new tab. Dismiss by swiping down or tapping outside.
 
 ### Page menu (chevron)
-- One compact bottom sheet with everything for the current page. Top to bottom: an address capsule (back, forward, site, copy, reload), four large buttons (Find, Reader, Favorite, Share), a list (reading list, summarize, translate, page zoom, desktop site, darken light pages), blocking for this site, extensions, and Settings.
+- The same kind of panel as search, light or dark with the page. Top to bottom: an address capsule (back, forward, site, copy, reload), four square buttons (Find on Page, Summarize, Favorite, Share), Display Options, extensions, ad blocking for this site, then Read Later and Settings side by side.
+- Display Options slides in within the panel: Reader, Translate, Page Zoom, Desktop Site, darkening for this site, and Open in Another App.
+- Ad blocking isn't at the very bottom, because a double tap on the arrow would land there and turn it off.
 - Translate replaces the text in place, on the device.
 - Long-press the chevron to go straight to the share sheet.
 
@@ -42,7 +45,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - Tap the card, close, or pull down to open the page again. With Reduce Motion it fades instead.
 
 ### Tabs: the stack
-- Every tab lives in **one stack**, in order of use. There are no tab groups. The stack always runs sideways, on every device and screen. Newer cards lie clear, older ones tuck behind with an edge and icon showing. It rests between the last two tabs, so one tap goes back.
+- Every tab lives in **one stack**, in order of use. There are no tab groups. The stack always runs sideways, on every device and screen. Each newer card covers the edge of the one before, and older ones tuck behind with an edge and icon showing. It opens with the previous tab in the middle and the current one at its side, so one tap goes back. Behind the cards is Tern's sky.
 - Pulling the toolbar up lifts the page into the stack under the finger. Swiping sideways slides between tabs without opening it.
 - Under the cards: a strip of site icons. Run a thumb along the strip to fly through the stack. With many tabs it shows every few icons, so they stay big enough to recognize.
 - Long-press a card to share it, copy its link, or close it, the others, or all tabs.
@@ -60,10 +63,10 @@ Timing and size values here are starting points. Tune them on a real device, sid
 
 One set of rules, driven by the live window size and safe areas, never by device checks.
 
-- **iPhone:** the toolbar floats at the bottom.
+- **iPhone:** the toolbar runs along the bottom.
 - **iPhone Duo, folded:** the camera and status area sit in a column on one side. The toolbar stands upright in that column, near the thumb, so it never covers the page and doesn't need to shrink. The page's corners are rounded on that side, so a dark page beside a light column looks like a card and not a cut. Tabs and gestures still run sideways, with a shorter swipe since the thumb is at the screen's edge.
 - **iPhone Duo, open:** the same stack, with room for more cards. Search keeps to the half nearest the toolbar, and sheets open on that side so the page stays visible.
-- **iPad:** the toolbar floats at the bottom. Several windows, each with its own tabs. Menu bar commands and keyboard shortcuts match Safari's where an equivalent exists, and controls respond to the pointer.
+- **iPad:** the toolbar runs along the bottom, with its buttons in the corners. Panels span the window and keep their contents in the middle. Several windows, each with its own tabs. Menu bar commands and keyboard shortcuts match Safari's where an equivalent exists, and controls respond to the pointer.
 - Folding, opening, rotating or resizing keeps the page, scroll position and whatever is open.
 
 ## Gestures

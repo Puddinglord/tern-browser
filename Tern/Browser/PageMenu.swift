@@ -1,18 +1,20 @@
 import SwiftData
 import SwiftUI
 
-/// Everything you can do with the current page, in one compact sheet.
+/// Everything you can do with the current page, in a panel that rises from the toolbar.
 struct PageMenu: View {
+    let layout: WindowLayout
+
     @Environment(TabStore.self) private var store
     @Environment(BrowserState.self) private var state
     @Environment(AppSettings.self) private var settings
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
     @Query private var favorites: [Favorite]
     @Query private var reading: [ReadingItem]
 
-    @State private var height: CGFloat = 420
+    @State private var height: CGFloat?
+    @State private var showsDisplayOptions = false
     @State private var favoritesAdded = 0
 
     private var tab: Tab? { store.selected }
@@ -20,52 +22,93 @@ struct PageMenu: View {
     private var favorite: Favorite? { favorites.first { $0.url == url } }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                addressBar
-                tiles
-                group {
-                    readingRow
-                    Divider()
-                    if Summarizer.isAvailable {
-                        row("Summarize Page", icon: .summarize) { afterDismissing { if let tab { state.fold.open(tab) } } }
-                        Divider()
-                    }
-                    translateRow
-                    Divider()
-                    zoomRow
-                    Divider()
-                    desktopRow
-                    if colorScheme == .dark, settings.darkensPages, let host = url?.displayHost {
-                        Divider()
-                        darkRow(host)
+        BottomPanel(layout: layout, tint: tab?.isPrivate == true ? .systemIndigo : SiteIcons.shared.tint(for: url?.displayHost),
+                    onDismiss: dismiss) {
+            ScrollView {
+                ZStack(alignment: .top) {
+                    if showsDisplayOptions {
+                        displayOptions.transition(.blurReplace.combined(with: .offset(x: 40)))
+                    } else {
+                        main.transition(.blurReplace.combined(with: .offset(x: -40)))
                     }
                 }
-                group {
-                    if let host = url?.displayHost, settings.blocksContent {
-                        blockingRow(host)
-                        Divider()
-                    }
-                    row("Open in Another App", icon: .openElsewhere, action: openElsewhere)
+                .padding(.horizontal, 16)
+                .padding(.bottom, layout.insets.bottom > 0 ? 2 : 16)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+                    if height == nil { height = new } else { withAnimation(.snappy(duration: 0.25)) { height = new } }
                 }
-                extensionRows
-                group { row("Settings", icon: .settings) { state.sheet = .settings } }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 22)
-            .padding(.bottom, 12)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .frame(height: min(height ?? 400, layout.size.height - layout.insets.top - layout.insets.bottom - 40))
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
+        // The menu belongs to the page, so it's light or dark with it.
+        .environment(\.colorScheme, tab?.page?.scheme ?? colorScheme)
         .sensoryFeedback(.success, trigger: favoritesAdded)
     }
 
+    private var main: some View {
+        VStack(spacing: 14) {
+            addressBar
+            tiles
+            row("Display Options", icon: .textSize, leadsOn: true) { withAnimation(.snappy(duration: 0.25)) { showsDisplayOptions = true } }
+                .chromeShape(Self.rowShape)
+            extensionRows
+            // Not at the bottom, where a second tap on the toolbar would land on it.
+            if let host = url?.displayHost, settings.blocksContent { blockingRow(host) }
+            HStack(spacing: 12) {
+                half(isSaved ? "Saved" : "Read Later", icon: .readLater, action: toggleReading)
+                half("Settings", icon: .settings) { afterDismissing { state.sheet = .settings } }
+            }
+        }
+    }
+
+    private var displayOptions: some View {
+        VStack(spacing: 14) {
+            Button { withAnimation(.snappy(duration: 0.25)) { showsDisplayOptions = false } } label: {
+                HStack(spacing: 8) {
+                    Icon.back.image.font(.body).foregroundStyle(.icon).frame(width: 44)
+                    Text("Display Options").font(.headline)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 48)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Goes back to the page menu")
+            group {
+                if Summarizer.isAvailable {
+                    row("Reader", icon: .reader, action: openReader)
+                    Divider()
+                }
+                translateRow
+                Divider()
+                zoomRow
+            }
+            group {
+                desktopRow
+                if systemIsDark, settings.darkensPages, let host = url?.displayHost {
+                    Divider()
+                    darkRow(host)
+                }
+            }
+            group { row("Open in Another App", icon: .openElsewhere, action: openElsewhere) }
+        }
+    }
+
+    private static let rowShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+
+    /// The phone's own setting, since the menu itself follows the page.
+    private var systemIsDark: Bool { colorScheme == .dark }
+
     private var tiles: some View {
-        HStack(spacing: 10) {
-            tile("Find", icon: .find) { [page = tab?.page] in afterDismissing { page?.find() } }
-            tile("Reader", icon: .reader) { afterDismissing { Task { await state.openReader(store) } } }
+        HStack(alignment: .top, spacing: 12) {
+            tile("Find on Page", icon: .find) { [page = tab?.page] in afterDismissing { page?.find() } }
+            if Summarizer.isAvailable {
+                tile("Summarize", icon: .summarize) { afterDismissing { if let tab { state.fold.open(tab) } } }
+            } else {
+                tile("Reader", icon: .reader, action: openReader)
+            }
             tile(favorite == nil ? "Favorite" : "Favorited", icon: favorite == nil ? .favorite : .favoriteFilled, action: toggleFavorite)
             tile("Share", icon: .share) { if let url { afterDismissing { state.share(url) } } }
         }
@@ -73,17 +116,30 @@ struct PageMenu: View {
 
     private func tile(_ title: LocalizedStringKey, icon: Icon, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                icon.image.font(.title2).foregroundStyle(.icon).frame(height: 28)
+            VStack(spacing: 7) {
+                icon.image.font(.title2).foregroundStyle(.icon)
+                    .frame(maxWidth: .infinity).frame(height: 76)
+                    .chromeShape(.rect(cornerRadius: 22, style: .continuous))
                 Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 84)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 22))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    /// Half a row, for things that aren't about how the page looks.
+    private func half(_ title: LocalizedStringKey, icon: Icon, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                icon.image.foregroundStyle(.icon)
+                Text(title).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .chromeShape(Self.rowShape)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     /// Where you are and how to move: buttons for what the edge swipes and pull to refresh do.
@@ -93,7 +149,7 @@ struct PageMenu: View {
             barButton("Forward", icon: .forward, isEnabled: tab?.page?.canGoForward == true) { tab?.page?.webView.goForward(); dismiss() }
             Button(action: editAddress) {
                 Text(url?.displayHost ?? "").font(.body.weight(.medium)).lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(.rect)
             }
             .accessibilityHint("Edits the address")
@@ -106,12 +162,12 @@ struct PageMenu: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 6)
-        .background(.fill.tertiary, in: .capsule)
+        .chromeShape()
     }
 
     private func barButton(_ title: LocalizedStringKey, icon: Icon, isEnabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            icon.image.font(.title3).foregroundStyle(.icon).frame(width: 46, height: 52).contentShape(.rect)
+            icon.image.font(.body).foregroundStyle(.icon).frame(width: 44, height: 48).contentShape(.rect)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .disabled(!isEnabled)
@@ -121,22 +177,21 @@ struct PageMenu: View {
 
     private func group(@ViewBuilder _ content: () -> some View) -> some View {
         VStack(spacing: 0) { content() }
-            .background(.fill.tertiary, in: .rect(cornerRadius: 22))
+            .chromeShape(Self.rowShape)
     }
 
-    private var readingRow: some View {
-        let item = reading.first { $0.url == url }
-        return Button {
-            if let item { store.context.delete(item) } else if let tab { store.saveForLater(tab) }
-            dismiss()
-        } label: {
-            Label(item == nil ? "Add to Reading List" : "Remove from Reading List", icon: .readLater)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .modifier(RowLayout())
-                .contentShape(.rect)
+    private var isSaved: Bool { reading.contains { $0.url == url } }
+
+    private func toggleReading() {
+        if let item = reading.first(where: { $0.url == url }) {
+            store.context.delete(item)
+        } else if let tab {
+            store.saveForLater(tab)
         }
-        .buttonStyle(.plain)
+        dismiss()
     }
+
+    private func openReader() { afterDismissing { Task { await state.openReader(store) } } }
 
     private var translateRow: some View {
         let isTranslated = tab?.page?.isTranslated == true
@@ -186,18 +241,31 @@ struct PageMenu: View {
         .modifier(RowLayout())
     }
 
+    /// What Tern took out of the page, and the way back for a site that breaks without it.
     private func blockingRow(_ host: String) -> some View {
-        Toggle(isOn: Binding {
-            settings.blocksContent(on: host)
-        } set: { isOn in
-            if isOn { settings.unblockedHosts.remove(host) } else { settings.unblockedHosts.insert(host) }
+        let isBlocking = settings.blocksContent(on: host)
+        return Button {
+            if isBlocking { settings.unblockedHosts.insert(host) } else { settings.unblockedHosts.remove(host) }
             tab?.page?.reload()
-        }) {
-            Label { Text("Block Ads and Trackers Here") } icon: {
-                (settings.blocksContent(on: host) ? Icon.shield : .shieldOff).image
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isBlocking ? "Ads and trackers are blocked" : "Ads and trackers are allowed here").font(.subheadline.weight(.medium))
+                    Text(isBlocking ? "Page not working? Tap to allow them here." : "Tap to block them again.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                (isBlocking ? Icon.shield : .shieldOff).image.foregroundStyle(.icon)
             }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .frame(minHeight: 56)
+            .chromeShape(Self.rowShape)
+            .contentShape(.rect)
         }
-        .modifier(RowLayout())
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -214,10 +282,12 @@ struct PageMenu: View {
         }
     }
 
-    private func row(_ title: LocalizedStringKey, icon: Icon, action: @escaping () -> Void) -> some View {
+    private func row(_ title: LocalizedStringKey, icon: Icon, leadsOn: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, icon: icon)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                Label(title, icon: icon).frame(maxWidth: .infinity, alignment: .leading)
+                if leadsOn { Icon.forward.image.font(.footnote).foregroundStyle(.secondary) }
+            }
                 .modifier(RowLayout())
                 .contentShape(.rect)
         }
@@ -236,20 +306,19 @@ struct PageMenu: View {
         }
     }
 
-    /// The find bar, share sheet and reader can only appear once this sheet is gone.
+    private func dismiss() { state.closeMenu() }
+
+    /// Lets the panel get out of the way first.
     private func afterDismissing(_ action: @escaping () -> Void) {
         dismiss()
         Task {
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: .milliseconds(180))
             action()
         }
     }
 
     private func editAddress() {
-        dismiss()
-        withAnimation(.snappy(duration: 0.2)) {
-            state.search = .init(text: url?.absoluteString ?? "", replacesCurrentPage: true)
-        }
+        state.openSearch(.init(text: url?.absoluteString ?? "", replacesCurrentPage: true))
     }
 
     /// Opens the site's own app when it has one, otherwise Safari.

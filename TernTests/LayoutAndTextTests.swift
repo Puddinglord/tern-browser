@@ -14,12 +14,14 @@ struct WindowLayoutTests {
         let phone = layout(402, 874, top: 62, bottom: 34)
         #expect(!phone.isWide)
         #expect(phone.pageFrame == CGRect(x: 0, y: 0, width: 402, height: 874))
+        #expect(phone.barHeight > phone.insets.bottom + WindowLayout.barButtonHeight)
+        #expect(phone.smallBarHeight > phone.insets.bottom && phone.smallBarHeight < phone.barHeight)
     }
 
     @Test func foldedDuoUsesTheRail() {
         let folded = layout(466, 678, trailing: 84, rail: .trailing)
         #expect(folded.pageFrame.width == 382)
-        #expect(folded.toolbarInset == 0)
+        #expect(folded.barHeight == 0)
         #expect(!folded.isWide)
     }
 

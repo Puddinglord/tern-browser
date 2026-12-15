@@ -14,8 +14,7 @@ struct DeckGeometry: Equatable {
 
     /// The space under the cards for the strip of site icons, and for the toolbar where it's at the bottom.
     var controlsHeight: CGFloat {
-        max(layout.insets.bottom - 6, 10) + Self.stripThickness + 12
-            + (layout.rail == nil ? WindowLayout.barThickness + 12 : 0)
+        Self.stripThickness + 12 + (layout.rail == nil ? layout.barHeight : max(layout.insets.bottom - 6, 10))
     }
 
     /// The part of the window that cards may fill, between the status bar and the controls.
@@ -24,15 +23,14 @@ struct DeckGeometry: Equatable {
         return CGRect(x: page.minX, y: top, width: page.width, height: max(page.height - top - controlsHeight - 12, 80))
     }
 
-    var cardScale: CGFloat { min(room.height / page.height, layout.rail == nil ? 0.68 : 0.6) }
+    var cardScale: CGFloat { min(room.height / page.height, layout.rail == nil ? 0.7 : 0.6) }
     var cardSize: CGSize { CGSize(width: page.width * cardScale, height: page.height * cardScale) }
 
     /// How far a finger moves to take the page all the way into its card, so the page's edge stays under it.
     var liftDistance: CGFloat { max(page.maxY - cardFrame(distance: 0).maxY, 120) }
 
-    /// How far the open stack rests from its newest card toward the one before, so both are in easy reach.
-    /// Beside the rail there's less room to the side.
-    var restingOffset: CGFloat { layout.rail == nil ? 0.45 : 0.2 }
+    /// How far the open stack rests from its newest card. The one before takes the middle, so one tap goes back.
+    var restingOffset: CGFloat { 1 }
 
     /// How much of a card shows before the next one covers it.
     func visibleWidth(distance: CGFloat, lift: CGFloat) -> CGFloat {
@@ -47,7 +45,7 @@ struct DeckGeometry: Equatable {
     /// How far the cards move to pass one tab.
     func spacing(lift: CGFloat) -> CGFloat {
         let pages = page.width + 16
-        let cards = cardSize.width * 0.9
+        let cards = overlap
         return pages + (cards - pages) * min(max(lift, 0), 1)
     }
 
@@ -59,12 +57,15 @@ struct DeckGeometry: Equatable {
                       width: mix(full.width, card.width), height: mix(full.height, card.height))
     }
 
-    /// Newer cards lie clear of the middle one. Older ones tuck behind it, closer and closer together.
+    /// How far apart newer cards lie. Each covers the edge of the one before.
+    private var overlap: CGFloat { cardSize.width * 0.84 }
+
+    /// Newer cards slide over the middle one. Older ones tuck behind it, closer and closer together.
     private func cardFrame(distance: CGFloat) -> CGRect {
-        let lead = max(room.width - cardSize.width, 0) * 0.62
+        let lead = max(room.width - cardSize.width, 0) * 0.56
         let depth = max(-distance, 0)
         let scale = 1 - 0.05 * min(depth, 4)
-        let edge = distance >= 0 ? lead + distance * (cardSize.width + 12) : lead - lead * 0.92 * (1 - pow(0.42, depth))
+        let edge = distance >= 0 ? lead + distance * overlap : lead - lead * 0.92 * (1 - pow(0.42, depth))
         let size = CGSize(width: cardSize.width * scale, height: cardSize.height * scale)
         return CGRect(x: page.minX + edge, y: room.midY - size.height / 2, width: size.width, height: size.height)
     }

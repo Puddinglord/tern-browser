@@ -14,7 +14,7 @@ struct SummaryView: View {
     @State private var errorMessage: String?
     @State private var isPartial = false
     @State private var attempt = 0
-    @State private var leans = false
+    @State private var opened = Date.now
     @State private var position = ScrollPosition(edge: .top)
     @AccessibilityFocusState private var isFocused: Bool
 
@@ -26,7 +26,7 @@ struct SummaryView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            SummarySky(isBusy: isWaiting)
+            Sky(isBusy: isWaiting)
             ScrollView {
                 VStack(spacing: 0) {
                     header.opacity(fold.isOpen ? 1 : 0).animation(appearing, value: fold.isOpen).padding(.bottom, 16)
@@ -37,10 +37,10 @@ struct SummaryView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 24)
                 .padding(.top, layout.insets.top + 8)
-                .padding(.bottom, WindowLayout.barThickness + 40)
+                .padding(.bottom, max(layout.barHeight, 24) + 24)
             }
             .scrollClipDisabled()
-            .mask { fadeUnderClock }
+            .mask { fadeAtEdges }
             .scrollDisabled(!fold.isOpen)
             .scrollPosition($position)
             .onScrollPhaseChange { old, _, context in
@@ -56,8 +56,7 @@ struct SummaryView: View {
         .onChange(of: fold.isOpen, initial: true) { _, isOpen in
             guard isOpen else { return }
             isFocused = true
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { leans = true }
+            opened = .now
         }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: fold.fold > 0.3) { !$0 && $1 }
         .sensoryFeedback(.impact(weight: .medium), trigger: fold.isOpen)
@@ -66,12 +65,15 @@ struct SummaryView: View {
         .accessibilityAction(.escape, close)
     }
 
-    /// Text scrolled up to the clock fades away before it gets there.
-    private var fadeUnderClock: some View {
+    /// Text fades away before it reaches the clock or the bar.
+    private var fadeAtEdges: some View {
         VStack(spacing: 0) {
             LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom)
                 .frame(height: layout.insets.top)
             Color.black
+            // The bar has no background of its own, so text fades out above it.
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .clear, location: 0.45)], startPoint: .top, endPoint: .bottom)
+                .frame(height: layout.rail == nil ? layout.barHeight + 20 : 0)
         }
         .padding(.horizontal, -layout.size.width)
         .ignoresSafeArea()
@@ -94,7 +96,11 @@ struct SummaryView: View {
     private var card: some View {
         let page = layout.pageFrame
         let width = min(page.width * (isWaiting ? 0.52 : 0.6), isWaiting ? 260 : 300)
-        return FoldedPage(image: image, page: page, fold: reduceMotion ? 2 : fold.fold, lean: isWaiting ? (leans ? 2.2 : -2.2) : 0)
+        // Sways by the clock. An animation that repeats forever would keep closed panels from ever leaving the screen.
+        return TimelineView(.animation(paused: !isWaiting || !fold.isOpen || reduceMotion)) { context in
+            FoldedPage(image: image, page: page, fold: reduceMotion ? 2 : fold.fold,
+                       lean: isWaiting && !reduceMotion ? -2.2 * sin(max(context.date.timeIntervalSince(opened), 0) * 2) : 0)
+        }
             .frame(width: width, height: width * page.height / 2 / page.width)
             .animation(.spring(duration: 0.6, bounce: 0.15), value: isWaiting)
             .contentShape(.rect)
@@ -121,7 +127,7 @@ struct SummaryView: View {
                 if !isBusy {
                     VStack(alignment: .leading, spacing: 6) {
                         if isPartial { Text("This page is very long, so the summary covers the first part.") }
-                        Text("Written by Apple Intelligence. Check anything important.")
+                        Text("It can make mistakes, so check anything important.")
                     }
                     .font(.footnote).foregroundStyle(.secondary)
                     .transition(.opacity)
@@ -149,8 +155,8 @@ struct SummaryView: View {
                     if text.isEmpty { withAnimation(.smooth(duration: 0.5)) { text = content } } else { text = content }
                 }
             }
-            state.summary = text
             withAnimation(.smooth) {
+                state.summary = text
                 self.isPartial = isPartial
                 status = nil
             }
@@ -173,13 +179,31 @@ struct SummaryBar: View {
     @Environment(TabStore.self) private var store
 
     var body: some View {
-        BarStack(axis: layout.rail == nil ? .horizontal : .vertical) {
-            Icon.close.image.barButton("Close summary", action: { state.fold.close() })
-            Icon.copy.image.barButton("Copy summary", action: copy)
-                .opacity(state.summary == nil ? 0.35 : 1)
-                .disabled(state.summary == nil)
+        Group {
+            if layout.rail == nil {
+                BarRow(layout: layout) {
+                    if state.summary != nil {
+                        Label("Summarized by Apple Intelligence", icon: .mark)
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            .transition(.opacity)
+                    }
+                    Spacer(minLength: 12)
+                    HStack(spacing: 14) { buttons }
+                }
+            } else {
+                VStack(spacing: 14) { buttons }.padding(.vertical, 8)
+            }
         }
-        .barGlass()
+        // Otherwise the row reads as one element.
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        if state.summary != nil {
+            Icon.copy.image.barCircle().barButton("Copy summary", action: copy).transition(.blurReplace)
+        }
+        Icon.close.image.barCircle().barButton("Close summary", action: { state.fold.close() })
     }
 
     private func copy() {
@@ -240,7 +264,7 @@ private struct WrittenLine: View {
 }
 
 /// Draws text that sharpens from left to right.
-private struct FocusRenderer: TextRenderer {
+nonisolated private struct FocusRenderer: TextRenderer {
     /// How many letters are coming into focus at once.
     static let spread = 24.0
 

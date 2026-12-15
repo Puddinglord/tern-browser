@@ -168,7 +168,7 @@ struct LibraryView: View {
     private func open(_ url: URL) {
         store.open(url)
         state.deck.dismiss()
-        state.search = nil
+        state.closeSearch()
         dismiss()
     }
 }

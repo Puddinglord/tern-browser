@@ -27,8 +27,18 @@ nonisolated enum EdgeColor {
         return best.count * 2 > pixels.count ? average(best) : nil
     }
 
+    /// The average of the colorful pixels, when there are enough of them to matter.
+    static func accent(in pixels: [Pixel]) -> Pixel? {
+        let colorful = pixels.filter { $0.max() - $0.min() > 70 }
+        guard !colorful.isEmpty, colorful.count * 12 > pixels.count else { return nil }
+        // Follow the most common one, since averaging red and blue would make a color that isn't there.
+        let groups = Dictionary(grouping: colorful) { [$0.x / 64, $0.y / 64, $0.z / 64] }
+        return groups.values.max { $0.count < $1.count }.map(average)
+    }
+
     /// Reads a small grid of pixels, row by row. Empty when the page hasn't drawn all of it.
-    static func pixels(in image: CGImage) -> [Pixel] {
+    /// - Parameter skipsClear: Leaves out see-through pixels instead, for icons.
+    static func pixels(in image: CGImage, skipsClear: Bool = false) -> [Pixel] {
         let width = columns, height = rows
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         let isDrawn = bytes.withUnsafeMutableBytes { buffer in
@@ -44,7 +54,10 @@ nonisolated enum EdgeColor {
         guard isDrawn else { return [] }
         var pixels: [Pixel] = []
         for index in stride(from: 0, to: bytes.count, by: 4) {
-            guard bytes[index + 3] == 255 else { return [] }
+            guard bytes[index + 3] == 255 else {
+                if skipsClear { continue }
+                return []
+            }
             pixels.append(Pixel(Int(bytes[index]), Int(bytes[index + 1]), Int(bytes[index + 2])))
         }
         return pixels

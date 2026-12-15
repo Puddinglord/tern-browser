@@ -5,12 +5,11 @@ import Translation
 @Observable
 final class BrowserState {
     enum Sheet: Identifiable {
-        case menu, settings, library, voice
+        case settings, library, voice
         case browseForMe(String)
 
         var id: String {
             switch self {
-            case .menu: "menu"
             case .settings: "settings"
             case .library: "library"
             case .voice: "voice"
@@ -27,7 +26,8 @@ final class BrowserState {
 
     /// The window's current layout, for actions that start from the menu bar.
     var layout = WindowLayout(size: .zero, insets: EdgeInsets())
-    var search: Search?
+    private(set) var search: Search?
+    private(set) var isMenuOpen = false
     var sheet: Sheet?
     var article: Article?
     var translation: TranslationSession.Configuration?
@@ -37,8 +37,20 @@ final class BrowserState {
     var summary: String?
 
     static let transition = Animation.spring(duration: 0.3, bounce: 0.1)
+    static let panel = Animation.spring(duration: 0.36, bounce: 0.12)
 
     init(store: TabStore) { deck = TabDeck(store: store) }
+
+    func openSearch(_ request: Search = Search()) {
+        withAnimation(Self.panel) {
+            isMenuOpen = false
+            search = request
+        }
+    }
+
+    func closeSearch() { withAnimation(Self.panel) { search = nil } }
+    func openMenu() { withAnimation(Self.panel) { isMenuOpen = true } }
+    func closeMenu() { withAnimation(Self.panel) { isMenuOpen = false } }
 
     /// Shares from the toolbar, as a sheet on iPhone and a popover on iPad.
     func share(_ url: URL) {

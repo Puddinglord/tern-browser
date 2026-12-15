@@ -6,13 +6,13 @@ struct WindowLayout: Equatable {
     var size: CGSize
     var insets: EdgeInsets
     /// The side that holds the camera and status area on iPhone Duo. The toolbar stands there,
-    /// clear of the page. Nil on other devices, where the toolbar floats at the bottom.
+    /// clear of the page. Nil on other devices, where the toolbar runs along the bottom.
     var rail: HorizontalEdge?
     /// Where the fold crosses the window, in window coordinates. Nil on phones that don't fold.
     var fold: CGRect?
 
-    static let barThickness: CGFloat = 56
-    static let smallBarThickness: CGFloat = 32
+    /// The height of the toolbar's buttons.
+    static let barButtonHeight: CGFloat = 40
 
     var railWidth: CGFloat {
         switch rail {
@@ -49,8 +49,14 @@ struct WindowLayout: Equatable {
         return rail == .leading ? .leading : .trailing
     }
 
-    /// The bottom space that the floating toolbar covers.
-    var toolbarInset: CGFloat { rail == nil ? Self.barThickness + 8 : 0 }
+    /// Keeps the toolbar's buttons clear of the home indicator.
+    var barBottomPadding: CGFloat { max(insets.bottom - 10, 12) }
+
+    /// The toolbar's height along the bottom, with the space around the home indicator.
+    var barHeight: CGFloat { rail == nil ? 12 + Self.barButtonHeight + barBottomPadding : 0 }
+
+    /// Its height while reading, when only the site's name is left.
+    var smallBarHeight: CGFloat { rail == nil ? max(insets.bottom + 12, 28) : 0 }
 }
 
 extension View {

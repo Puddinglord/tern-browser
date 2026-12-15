@@ -2,14 +2,13 @@ import SwiftUI
 
 /// A picture of a tab with its name above it.
 struct TabCard: View {
-    static let cornerRadius: CGFloat = 26
+    static let cornerRadius: CGFloat = 24
 
     let tab: Tab
     let size: CGSize
     var headerOpacity: CGFloat = 1
     /// The part of the header that other cards don't cover. Only the site icon shows when it's narrow.
     var headerWidth: CGFloat?
-    var showsClose = true
     var cornerRadius = Self.cornerRadius
     var loadsPicture = true
     let onOpen: () -> Void
@@ -17,6 +16,8 @@ struct TabCard: View {
 
     @State private var drag: CGFloat = 0
     @State private var isClosingDrag: Bool?
+    /// Fingers flick a card away. A pointer gets a button.
+    @State private var isHovering = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -35,9 +36,9 @@ struct TabCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHidden(true)
-                .opacity(showsClose ? 1 : 0)
-                .animation(.easeOut(duration: 0.15), value: showsClose)
-                .allowsHitTesting(showsClose)
+                .opacity(isHovering ? 1 : 0)
+                .animation(.easeOut(duration: 0.15), value: isHovering)
+                .allowsHitTesting(isHovering)
             }
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.leading, 10)
@@ -60,6 +61,7 @@ struct TabCard: View {
         .offset(y: drag)
         .opacity(1 - min(abs(drag) / (size.height * 1.2), 0.7))
         .contentShape(.rect)
+        .onHover { isHovering = $0 }
         .onTapGesture(perform: onOpen)
         .simultaneousGesture(closeGesture)
         .accessibilityElement(children: .ignore)

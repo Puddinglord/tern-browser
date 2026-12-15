@@ -16,7 +16,8 @@ enum Icon: String, CaseIterable {
 extension ShapeStyle where Self == Color {
     /// Icons are thick, so they're a soft slate rather than black. With Increase Contrast on they match the text.
     static var icon: Color {
-        Color(uiColor: UIColor { traits in
+        // SwiftUI may ask for the color from another thread.
+        Color(uiColor: UIColor { @Sendable traits in
             if traits.accessibilityContrast == .high { return .label }
             return traits.userInterfaceStyle == .dark
                 ? UIColor(red: 0.73, green: 0.77, blue: 0.81, alpha: 1) : UIColor(red: 0.35, green: 0.39, blue: 0.44, alpha: 1)

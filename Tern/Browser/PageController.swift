@@ -261,6 +261,12 @@ final class PageController: NSObject {
         updatePageColor()
     }
 
+    /// Whether the page is a light or a dark one, for the bars around it.
+    var scheme: ColorScheme? {
+        guard loadError == nil else { return nil }
+        return tab.isPrivate ? .dark : pageColor.map { $0.isDark ? .dark : .light }
+    }
+
     private func updatePageColor() {
         pageColor = isDarkened ? UIColor(white: 0.09, alpha: 1) : webView.underPageBackgroundColor
     }

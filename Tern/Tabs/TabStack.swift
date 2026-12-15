@@ -12,7 +12,7 @@ struct TabStack: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Color(.secondarySystemBackground)
+            Sky()
                 .onTapGesture { if let tab = store.selected { deck.choose(tab) } }
                 .accessibilityHidden(true)
             ZStack(alignment: .topLeading) {
@@ -106,7 +106,6 @@ private struct DeckCard: View, Animatable {
         TabCard(tab: tab, size: size,
                 headerOpacity: min(max(lift * 2 - 1, 0), 1),
                 headerWidth: max(geometry.visibleWidth(distance: distance, lift: lift) / scale - 6, 40),
-                showsClose: distance > -0.4 && distance < 0.7,
                 cornerRadius: TabCard.cornerRadius * min(max(lift * 3, 0), 1), loadsPicture: isNear,
                 onOpen: onOpen, onClose: onClose)
             .scaleEffect(scale, anchor: .topLeading)

@@ -7,6 +7,7 @@ final class SiteIcons {
     static let shared = SiteIcons()
 
     private var icons: [String: UIImage] = [:]
+    private var tints: [String: UIColor] = [:]
     @ObservationIgnored private var attempted: Set<String> = []
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let session = URLSession(configuration: .ephemeral)
@@ -18,9 +19,17 @@ final class SiteIcons {
 
     func icon(for host: String) -> UIImage? { icons[host] }
 
+    /// The strongest color in a site's icon. Nil when it's black, white or gray.
+    func tint(for host: String?) -> UIColor? { host.flatMap { tints[$0] } }
+
+    private func show(_ image: UIImage, for host: String) {
+        icons[host] = image
+        tints[host] = image.cgImage.flatMap { EdgeColor.accent(in: EdgeColor.pixels(in: $0, skipsClear: true)) }.map { UIColor($0) }
+    }
+
     func loadFromDisk(_ host: String) {
         guard icons[host] == nil, let image = UIImage(contentsOfFile: file(for: host).path()) else { return }
-        icons[host] = image
+        show(image, for: host)
     }
 
     /// Icons from private tabs stay in memory, since a file would reveal the visit.
@@ -40,13 +49,14 @@ final class SiteIcons {
                   let (data, _) = try? await session.data(from: iconURL),
                   let image = UIImage(data: data), image.size.width > 0 else { return }
             let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 120, height: 120)) ?? image
-            icons[host] = small
+            show(small, for: host)
             if !isPrivate { try? small.pngData()?.write(to: file(for: host), options: .atomic) }
         }
     }
 
     func removeAll() {
         icons = [:]
+        tints = [:]
         attempted = []
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

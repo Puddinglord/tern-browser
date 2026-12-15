@@ -15,6 +15,7 @@ struct BrowserView: View {
     @State private var coveredTab: UUID?
 
     private var page: PageController? { store.selected?.page }
+    private var hasPanel: Bool { state.search != nil || state.isMenuOpen }
     private var deck: TabDeck { state.deck }
     private var geometry: DeckGeometry { DeckGeometry(layout: layout) }
     private var isToolbarSmall: Bool { layout.rail == nil && page?.isToolbarSmall == true && !deck.isActive }
@@ -39,7 +40,7 @@ struct BrowserView: View {
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .clipped()
-        .statusBarText(on: deck.isActive || state.search != nil || state.fold.isShowing ? nil : statusBarColor)
+        .statusBarText(on: deck.isActive || state.fold.isShowing ? nil : statusBarColor)
         .sensoryFeedback(.impact(weight: .light), trigger: cycles + deck.steps)
         .sensoryFeedback(.impact(weight: .medium), trigger: store.recentlyClosed.count) { $1 > $0 }
         .sensoryFeedback(.selection, trigger: deck.focusedIndex) { _, _ in deck.isOpen }
@@ -69,13 +70,14 @@ struct BrowserView: View {
             .fadesBesideRail(layout, isOn: deck.isActive)
             .opacity(deck.hidesPage ? 0 : 1)
             .allowsHitTesting(!deck.isActive)
-            .accessibilityHidden(deck.isOpen || state.search != nil || state.fold.isOpen)
+            .accessibilityHidden(deck.isOpen || hasPanel || state.fold.isOpen)
     }
 
     private var currentPage: some View {
         ZStack {
             Color(uiColor: page?.pageColor ?? .systemBackground)
-            PageHost(webView: page?.webView, toolbarHeight: isToolbarSmall ? 0 : layout.toolbarInset)
+            PageHost(webView: page?.webView, bars: .init(current: isToolbarSmall ? layout.smallBarHeight : layout.barHeight,
+                                                         smallest: layout.smallBarHeight, largest: layout.barHeight))
                 // The rail is beside the page, so the page must not stretch under it.
                 .ignoresSafeArea(edges: layout.rail == nil ? .all : .vertical)
             if layout.rail == nil { statusBar }
@@ -148,30 +150,24 @@ struct BrowserView: View {
     }
 
     private var controls: some View {
-        let isVisible = state.search == nil
-        return ZStack(alignment: barAlignment) {
-            GlassEffectContainer(spacing: 8) {
-                VStack(spacing: 12) {
-                    if layout.rail == nil { stackControls }
-                    if state.fold.isOpen {
-                        SummaryBar(layout: layout).transition(.blurReplace)
-                    } else {
-                        Toolbar(geometry: geometry, isSmall: isToolbarSmall, onCycle: cycle).transition(.blurReplace)
-                    }
-                }
-                .modifier(BarPlacement(layout: layout, isSmall: isToolbarSmall && !state.fold.isOpen))
-            }
-            if layout.rail != nil {
+        ZStack(alignment: barAlignment) {
+            if let rail = layout.rail {
                 VStack(spacing: 4) { stackControls }
                     .padding(.bottom, max(layout.insets.bottom - 6, 10))
                     .frame(width: layout.pageFrame.width)
-                    .padding(layout.rail == .leading ? .leading : .trailing, layout.railWidth)
+                    .padding(rail == .leading ? .leading : .trailing, layout.railWidth)
+                bar.frame(width: layout.railWidth).padding(.bottom, max(layout.insets.bottom, 18))
+            } else {
+                VStack(spacing: 12) {
+                    stackControls
+                    bar
+                }
             }
 
             Group {
                 if !store.recentlyClosed.isEmpty, deck.isOpen {
                     UndoToast().transition(.opacity)
-                } else if isVisible, !deck.isActive, !isToolbarSmall, !state.fold.isShowing, state.sheet == nil, store.message == nil {
+                } else if !hasPanel, !deck.isActive, !isToolbarSmall, !state.fold.isShowing, state.sheet == nil, store.message == nil {
                     TipCard()
                 }
             }
@@ -179,25 +175,43 @@ struct BrowserView: View {
             .padding(layout.rail == .leading ? .leading : .trailing, layout.railWidth)
             .padding(.horizontal, 12)
         }
-        .opacity(isVisible ? 1 : 0)
-        .allowsHitTesting(isVisible)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isToolbarSmall)
-        .animation(.snappy(duration: 0.2), value: isVisible)
-        .animation(.easeOut(duration: 0.2), value: isStripVisible)
+        .allowsHitTesting(!hasPanel)
+        .accessibilityHidden(hasPanel)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: isToolbarSmall)
         .animation(.snappy(duration: 0.25), value: deck.isOpen)
         .animation(.snappy(duration: 0.3), value: state.fold.isOpen)
+    }
+
+    @ViewBuilder
+    private var bar: some View {
+        if state.fold.isOpen {
+            SummaryBar(layout: layout).transition(.blurReplace)
+        } else {
+            Toolbar(geometry: geometry, isSmall: isToolbarSmall, onCycle: cycle)
+                // The bar is part of the page, so it's light or dark with it.
+                .environment(\.colorScheme, barScheme)
+                .transition(.blurReplace)
+        }
+    }
+
+    private var barScheme: ColorScheme {
+        guard layout.rail == nil, !deck.isActive, !state.fold.isShowing else { return colorScheme }
+        return page?.scheme ?? colorScheme
     }
 
     /// The strip of site icons under the cards.
     @ViewBuilder
     private var stackControls: some View {
-        if isStripVisible { TabStrip(length: min(layout.pageFrame.width - 32, 520)).transition(.opacity) }
+        if isStripVisible {
+            // Comes and goes with the cards, so it never sits on top of a page.
+            TabStrip(length: min(layout.pageFrame.width - 32, 520)).opacity(min(max(deck.lift * 2 - 1, 0), 1))
+        }
     }
 
     /// Keeps tips and messages clear of the controls.
     private var noticeInset: CGFloat {
         if deck.isOpen { return geometry.controlsHeight }
-        return layout.rail == nil ? max(layout.insets.bottom - 6, 10) + WindowLayout.barThickness + 12 : 24
+        return layout.rail == nil ? layout.barHeight + 12 : 24
     }
 
     private func cycle(by offset: Int) {
@@ -205,23 +219,6 @@ struct BrowserView: View {
         guard let neighbor = store.neighbor(offset) else { return }
         store.select(neighbor, settles: false)
         cycles += 1
-    }
-}
-
-/// Puts a bar at the bottom of the screen, or upright in the rail.
-struct BarPlacement: ViewModifier {
-    let layout: WindowLayout
-    /// The small bar stays above the safe area, so reaching for it doesn't swipe the app away.
-    var isSmall = false
-
-    func body(content: Content) -> some View {
-        if layout.rail == nil {
-            content.padding(.bottom, isSmall ? max(layout.insets.bottom, 12) : max(layout.insets.bottom - 6, 10))
-        } else {
-            content
-                .frame(width: layout.railWidth)
-                .padding(.bottom, max(layout.insets.bottom, 18))
-        }
     }
 }
 

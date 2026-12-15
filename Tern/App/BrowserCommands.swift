@@ -7,11 +7,11 @@ struct BrowserActions {
 
     var page: PageController? { store.selected?.page }
 
-    func newTab() { state.search = .init() }
+    func newTab() { state.openSearch() }
 
     func editAddress() {
         guard let url = store.selected?.url else { return newTab() }
-        state.search = .init(text: url.absoluteString, replacesCurrentPage: true)
+        state.openSearch(.init(text: url.absoluteString, replacesCurrentPage: true))
     }
 
     func cycle(_ offset: Int) {

@@ -7,7 +7,7 @@ iOS browser in Swift 6 and SwiftUI over WKWebView. `SPEC.md` says what it does, 
 - No accounts, servers, API keys, paid APIs, analytics or crash reporting. Sync only through the person's own iCloud. Private tabs, history and the archive never leave the device.
 - AI only through Apple's Foundation Models. Always optional, hidden when unavailable, never in the way of browsing.
 - No third-party runtime dependencies.
-- No Arc name, icons, artwork or branding, beyond "inspired by Arc Search".
+- Recreate Arc Search's layout, motion and feel closely. No Arc name, icons, artwork or branding, beyond "inspired by Arc Search".
 - The tab stack runs sideways on every device and screen. Never vertical.
 - iOS 26 is the minimum. Use iOS 27 features behind `#available`, with a fallback.
 - The repo is public. Signing details go in `Config/Local.xcconfig`, which git ignores.
@@ -27,9 +27,10 @@ Never edit `Tern.xcodeproj` or `Tern/App/Info.plist` by hand: both are generated
 ## Conventions
 
 - Code is main-actor isolated by default. Mark work that should leave it `@concurrent`, and plain data `nonisolated`.
+- Dynamic colors need `UIColor { @Sendable traits in`. SwiftUI resolves them off the main thread, and without it the app crashes now and then.
 - `@Observable` models, no view models. `TabStore` owns a window's tabs, `TabDeck` the tab motion, `PageController` one live web view.
 - Layout comes from `WindowLayout` (window size, safe areas, rail, fold). No device checks.
-- Glass goes through `readableGlass`. Icons go through the `Icon` enum.
+- The toolbar, search and page menu share `Chrome.swift`: `ChromeFill`, `chromeShape` and `BottomPanel`. Glass is only for small floating things, through `readableGlass`. Icons go through the `Icon` enum.
 - Only four web views stay alive. Anything that needs a page must handle `tab.page == nil`.
 - Scripts run in pages in `.defaultClient`, never the page's own world.
 - Models that sync need a default for every property and can't be unique. `CloudTabs.removeDuplicates` cleans up after syncing.
