@@ -5,7 +5,7 @@ import Translation
 @Observable
 final class BrowserState {
     enum Sheet: Identifiable {
-        case settings, library
+        case settings, library, importTabs
         case voice(isPrivate: Bool)
         case browseForMe(String)
 
@@ -14,6 +14,7 @@ final class BrowserState {
             case .settings: "settings"
             case .library: "library"
             case .voice: "voice"
+            case .importTabs: "importTabs"
             case .browseForMe: "browseForMe"
             }
         }

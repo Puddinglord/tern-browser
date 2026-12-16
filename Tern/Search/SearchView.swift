@@ -118,6 +118,10 @@ struct SearchView: View {
 
     private var startActions: some View {
         VStack(spacing: 10) {
+            Button { state.sheet = .importTabs } label: {
+                hint("Import tabs", "Bring over a list of links from another browser.", .tabs)
+            }
+            .chromeShape(.rect(cornerRadius: 22))
             Button { state.sheet = .library } label: {
                 hint("Library", "Find your reading list, history and archived tabs.", .readLater)
             }

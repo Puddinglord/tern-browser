@@ -103,7 +103,7 @@ Edge swipes should start only near the screen edge. Arc users complained that mi
 - `Motion.swift` defines a 160 ms fade, 180 ms press response and 210–260 ms panel springs. Drag velocity carries through release. A star springs into place on favorite and the toolbar responds to a held finger.
 - The stack can lift while its snapshot arrives. Landing finishes with the springs, so there is no timer holding the page after the gesture. Undo stays in reach for six seconds even if the last tab closes.
 - Pinch distance sets the fold angle. A quick inward flick can commit early. On release the crease darkens and the page settles into a card. The card shrinks when the first words arrive. Reduce Motion keeps the card still and fades the scene.
-- On first launch the search panel offers a Library shortcut. Private mode substitutes an explanation for history and favorites. A typed query offers the selected engine first, then matching tabs, favorites, saved reads and history.
+- On first launch the search panel offers import and Library shortcuts. Private mode substitutes an explanation for history and favorites. A typed query offers the selected engine first, then matching tabs, favorites, saved reads and history.
 
 ### Keeping it smooth
 

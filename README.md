@@ -17,6 +17,8 @@ It needs iOS 26 or later, and uses iOS 27 features where they're available.
 
 Tap **+** to search or hold it for voice search. Swipe along the toolbar to switch tabs, or pull it up and scrub the icon strip. Pinch an article at minimum zoom to summarize it on supported devices. Tap the folded card to return.
 
+To bring your tabs over, copy a list of links from your old browser and choose **Settings → Import Tabs**. Review the links before adding them. Tern skips repeats and keeps your current page open. **Export Open Tabs** shares a plain list of regular web links from this window. The Library includes searchable history and an archive of inactive tabs.
+
 ## Build
 
 You need Xcode 27.1 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).

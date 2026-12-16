@@ -10,6 +10,34 @@ struct InteractionTests {
     private var store: TabStore { TabStore(context: container.mainContext, settings: settings) }
     private func link(_ i: Int) -> URL { URL(string: "https://example.org/article/\(i)")! }
 
+    @Test func importsOnlyExplicitWebLinks() {
+        let links = TabTransfer.links(in: """
+        Pages I saved
+        • Example https://example.org/article/1
+        [Other](https://example.org/article/2)
+        ftp://example.org www.example.com https://name:pass@example.org/
+        """)
+        #expect(links == [link(1), link(2)])
+    }
+
+    @Test func importPreservesSelectionAndAvoidsLoadingEveryPage() {
+        let tabs = store
+        let original = tabs.open(link(0))
+        #expect(tabs.importTabs((0...20).map(link) + [link(3)]) == 20)
+        #expect(tabs.selected === original)
+        #expect(tabs.tabs.filter { $0.page != nil }.count == 1)
+        #expect(tabs.importTabs([link(2)]) == 0)
+        #expect(store.tabs.count == 21)
+    }
+
+    @Test func privateTabsDoNotAffectExportOrImport() {
+        let tabs = store
+        tabs.open(link(2), isPrivate: true)
+        #expect(TabTransfer.export(tabs.tabs).isEmpty)
+        #expect(tabs.importTabs([link(2), link(3)]) == 2)
+        #expect(TabTransfer.links(in: TabTransfer.export(tabs.tabs)) == [link(2), link(3)])
+    }
+
     @Test func searchSeparatesPrivateAndNormalTabs() {
         let tabs = store
         let one = tabs.open(link(1))
@@ -86,7 +114,8 @@ struct InteractionTests {
 
     @Test func buildsOnlyCardsNearTheStacksPath() {
         let tabs = store
-        (0...40).reversed().forEach { tabs.open(link($0)) }
+        tabs.open(link(0))
+        tabs.importTabs((1...40).map(link))
         let deck = BrowserState(store: tabs).deck
         deck.beginDrag(isLifting: true)
         #expect(deck.drawn.contains(40))

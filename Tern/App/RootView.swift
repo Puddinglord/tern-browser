@@ -88,6 +88,12 @@ struct RootView: View {
         switch sheet {
         case .settings: SettingsView()
         case .library: LibraryView()
+        case .importTabs:
+            NavigationStack {
+                ImportTabsView().toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { state.sheet = nil } }
+                }
+            }
         case .voice(let isPrivate):
             VoiceSearchView { text in
                 state.sheet = nil

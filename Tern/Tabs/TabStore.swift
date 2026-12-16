@@ -53,6 +53,17 @@ final class TabStore {
         return tab
     }
 
+    /// Newest first in the export. Keep the current page and load the rest only when chosen.
+    @discardableResult
+    func importTabs(_ links: [URL]) -> Int {
+        let incoming = TabTransfer.newLinks(links, among: tabs).reversed().map { Tab(url: $0) }
+        guard let first = incoming.last else { return 0 }
+        tabs.insert(contentsOf: incoming, at: selectedIndex ?? tabs.endIndex)
+        if selectedID == nil { select(first) }
+        save()
+        return incoming.count
+    }
+
     /// Opens a link from a page.
     func openLink(_ url: URL, from opener: Tab, inBackground: Bool = false) {
         open(url, isPrivate: opener.isPrivate, inBackground: inBackground)

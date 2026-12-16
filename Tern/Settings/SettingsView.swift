@@ -3,6 +3,7 @@ import SwiftUI
 import WebKit
 
 struct SettingsView: View {
+    @Environment(TabStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -38,10 +39,18 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Tabs") {
+                Section {
                     Picker("Archive Unused Tabs", selection: $settings.archiveDelay) {
                         ForEach(ArchiveDelay.allCases) { Text($0.name) }
                     }
+                    NavigationLink("Import Tabs") { ImportTabsView() }
+                    let links = TabTransfer.export(store.tabs)
+                    ShareLink(item: links) { Label("Export Open Tabs", icon: .share) }
+                        .disabled(links.isEmpty)
+                } header: {
+                    Text("Tabs")
+                } footer: {
+                    Text("Exports include web links from this window. Private tabs are always excluded.")
                 }
 
                 Section {
