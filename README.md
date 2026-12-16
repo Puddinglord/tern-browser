@@ -38,6 +38,14 @@ Two features need Apple's approval first:
 
 Once granted, point `TERN_ENTITLEMENTS` at `Tern/App/Tern.entitlements` and set `TERN_PRIVATE_CLOUD_COMPUTE = YES`. Until then, summaries use the on-device model and Browse for Me stays hidden.
 
+## Website
+
+Open [docs/index.html](docs/index.html) locally or serve the `docs` folder with any static host. The illustrated phone uses three sample stories and prewritten summaries. Swipe or use arrow keys to switch, pinch or click the story, and try the search field. Everything runs locally without a build step, analytics or external fonts.
+
+For optional regression checks, run `node Scripts/test_site.cjs` with Playwright and its Chromium browser installed. It checks five viewport sizes, mouse and keyboard controls, and a two-finger pinch, and saves a preview to `build/landing-page.png`.
+
+Before publishing, replace the App Store search URL on `#store-link` with the product listing. Both download buttons use that link. See [Design](Design/README.md) to regenerate the logo and icon.
+
 ## Blocking lists
 
 Blocking uses [EasyList, EasyPrivacy and EasyList Cookie List](https://easylist.to) by The EasyList authors, converted to Apple's format. EasyList and EasyPrivacy are used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and EasyList Cookie List under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). To update them, run `python3 Scripts/build_blocklists.py` and raise `version` in `ContentBlocker.swift`.

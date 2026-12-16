@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#c8eaff" />
+    <title>Tern Browser — The web, in full flight.</title>
+    <meta
+      name="description"
+      content="A fast, open-source browser for iPhone and iPad. Swipe between tabs, pinch to summarize, and browse with fewer distractions."
+    />
+    <link rel="icon" href="tern.svg" />
+    <link rel="stylesheet" href="site.css" />
+    <script defer src="coast.js"></script>
+    <script defer src="site.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="apple" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M17 1c.1 1.8-.6 3-1.5 4-1 1-2.4 1.7-3.8 1.6-.1-1.5.6-3 1.6-4A6.2 6.2 0 0 1 17 1ZM20.7 8.5c-3.5 2.2-3.4 6.9.6 8.5-.6 2-3 6-5.1 6-1.5 0-2.3-1-4.2-1s-2.9 1-4.2 1C5.3 23 2 17.3 2 13.3 2 9 4.6 6.7 7.7 6.7c1.7 0 3.1 1.1 4.3 1.1 1 0 2.9-1.2 4.8-1.2 1.5 0 2.9.6 3.9 1.9Z"
+        />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path
+          d="M5 19 19 5M6 5h13v13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+    </svg>
+    <main>
+      <section class="sky" id="home">
+        <canvas id="coast" aria-hidden="true"></canvas>
+        <div class="water" aria-hidden="true"></div>
+        <div class="flock" aria-hidden="true"><i></i><i></i><i></i></div>
+        <header class="wrap">
+          <a class="brand" href="#home"><img src="tern.svg" alt="" width="50" height="50" />Tern</a>
+          <nav aria-label="Main">
+            <a href="#features">Features</a><a href="#faq">FAQ</a
+            ><a href="https://github.com/Puddinglord/tern-browser"
+              >GitHub <svg><use href="#arrow" /></svg
+            ></a>
+          </nav>
+          <a href="#download" class="nav-cta">Get Tern <span>↓</span></a>
+        </header>
+        <div class="hero wrap">
+          <div class="copy">
+            <div class="eyebrow"><span></span> Open source for iPhone &amp; iPad</div>
+            <h1>The web,<br />in <em>full flight.</em></h1>
+            <p>
+              Tern puts the web within thumb’s reach. Swipe between tabs, pinch a story into a summary, and
+              leave the clutter behind.
+            </p>
+            <div class="actions">
+              <!-- Replace this search URL with Tern's listing when the App Store ID is assigned. -->
+              <a class="store" id="store-link" href="https://apps.apple.com/us/search?term=Tern%20Browser"
+                ><svg><use href="#apple" /></svg><span>Download on the<strong>App Store</strong></span></a
+              >
+              <a class="try" href="#demo"><span>▶</span> Try the demo</a>
+            </div>
+          </div>
+          <div class="stage" id="demo" aria-label="Interactive Tern preview" role="region">
+            <div class="phone">
+              <div class="screen" data-view="page">
+                <div class="status" aria-hidden="true">
+                  <b>9:41</b><i></i>
+                  <svg viewBox="0 0 58 12" fill="currentColor">
+                    <path
+                      d="M0 11V8h3v3zm4 0V6h3v5zm4 0V4h3v7zm4 0V2h3v9zM18 4q7-6 14 0l-1.7 1.7q-5-4.4-10.6 0zm3 3q4-4 8 0l-1.6 1.5q-2.3-2.2-4.8 0zm2.6 2.6q1.4-1.4 2.8 0L25 11z"
+                    />
+                    <rect x="36" y="1" width="19" height="10" rx="3" stroke="currentColor" fill="none" />
+                    <rect x="37.5" y="2.5" width="16" height="7" rx="1.5" />
+                    <rect x="56" y="4" width="1.4" height="4" rx=".7" />
+                  </svg>
+                </div>
+                <div class="pages"></div>
+                <div class="summary" hidden>
+                  <button class="fold" aria-label="Return to article"><span></span><span></span></button>
+                  <div class="answer">
+                    <small>✦ &nbsp; SUMMARY</small>
+                    <h3></h3>
+                    <p></p>
+                    <ul></ul>
+                    <button data-mode="page">Back to page</button>
+                  </div>
+                </div>
+                <div class="sheet" hidden></div>
+                <div class="bar">
+                  <button data-mode="tabs" aria-label="Show tabs" aria-description="3 open">
+                    <canvas width="78" height="84" aria-hidden="true"></canvas>
+                    <canvas width="78" height="84" aria-hidden="true"></canvas>
+                  </button>
+                  <button data-mode="search" aria-label="New search">+</button>
+                  <button data-mode="menu" aria-label="Open page menu"><span></span></button>
+                </div>
+                <div class="home-line"></div>
+              </div>
+            </div>
+            <div class="demo-nav" aria-label="Demo controls">
+              <button data-mode="page" aria-label="Show article" aria-pressed="true">Read</button>
+              <button data-mode="summary">Pinch</button>
+              <button data-mode="tabs">Tabs</button>
+              <button data-mode="search">Search</button>
+            </div>
+            <span class="sr" role="status"></span>
+          </div>
+        </div>
+      </section>
+      <section id="features">
+        <div class="wrap details">
+          <div class="feature-title">
+            <small>THE LITTLE THINGS</small>
+            <h2>One hand.<br /><em>More room.</em></h2>
+            <p>Test a gesture in the interactive preview with a tap, a swipe, or two fingers.</p>
+          </div>
+          <div class="links">
+            <button data-mode="summary">
+              <strong>Pinch to summarize</strong
+              ><span>Fold an article into the key points with Apple Intelligence on supported devices.</span
+              ><svg><use href="#arrow" /></svg>
+            </button>
+            <button data-mode="tabs">
+              <strong>A stack that tidies itself</strong
+              ><span
+                >Slide along the toolbar to switch tabs. Unused tabs move to a searchable archive on your
+                schedule.</span
+              ><svg><use href="#arrow" /></svg>
+            </button>
+            <button data-mode="search">
+              <strong>Pick up where you left off</strong
+              ><span
+                >Find open tabs, favorites and saved reads in one search. Import your existing tabs from a
+                list of links.</span
+              ><svg><use href="#arrow" /></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="wrap details" id="faq">
+        <div>
+          <small>FAQ</small>
+          <h2>Good to<br /><em>know.</em></h2>
+        </div>
+        <div>
+          <details open>
+            <summary>Can I bring my tabs?</summary>
+            <p>
+              Yes. Copy a list of web links from your current browser. In Tern, choose Import Tabs in
+              Settings, paste the list and review the pages you want to keep.
+            </p>
+          </details>
+          <details>
+            <summary>What stays private?</summary>
+            <p>
+              Tern blocks ads, trackers and cookie banners by default. It has no analytics or Tern account.
+              Private tabs use temporary website storage and stay out of history, sync and exports. Regular
+              search suggestions can be turned off.
+            </p>
+          </details>
+          <details>
+            <summary>Do I need Apple Intelligence?</summary>
+            <p>
+              No. Summaries appear only when a compatible Apple model is available. Private summaries run on
+              device. The demo uses sample articles and prewritten summaries.
+            </p>
+          </details>
+          <details>
+            <summary>What devices can run Tern?</summary>
+            <p>
+              iPhone and iPad running iOS or iPadOS 26 or later. You can also
+              <a href="https://github.com/Puddinglord/tern-browser#build">build from source</a> using Xcode.
+            </p>
+          </details>
+          <details>
+            <summary>Who builds Tern?</summary>
+            <p>
+              Tern is an independent, open-source project inspired by Arc Search. It’s licensed under the MPL
+              2.0. <a href="https://github.com/Puddinglord/tern-browser">Explore the code and contribute.</a>
+            </p>
+          </details>
+        </div>
+      </section>
+      <footer id="download">
+        <img src="tern.svg" width="100" height="100" alt="" />
+        <h2>Ready for <em>takeoff?</em></h2>
+        <div class="download-link"></div>
+        <div class="wrap credits">
+          <b>Tern Browser</b><a href="https://github.com/Puddinglord/tern-browser">GitHub ↗</a
+          ><a href="#home">Back to top ↑</a>
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>
