@@ -44,6 +44,14 @@ Two features need Apple's approval first:
 
 Once granted, point `TERN_ENTITLEMENTS` at `Tern/App/Tern.entitlements` and set `TERN_PRIVATE_CLOUD_COMPUTE = YES`. Until then, summaries use the on-device model and Browse for Me stays hidden.
 
+## Testing
+
+After generating the project, choose an installed iOS simulator in Xcode and run Product → Test. The UI test uses an in-memory tab store and reserved `.invalid` domains. To run the whole suite from a terminal, adjust the simulator name as needed.
+
+```sh
+xcodebuild test -project Tern.xcodeproj -scheme Tern -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/dd
+```
+
 ## Website
 
 Open [docs/index.html](docs/index.html) locally or serve the `docs` folder with any static host. The illustrated phone uses three sample stories and prewritten summaries. Swipe or use arrow keys to switch, pinch or click the story, and try the search field. Everything runs locally without a build step, analytics or external fonts.
