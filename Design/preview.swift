@@ -9,7 +9,7 @@ let names = Array(args[3...])
 /// The closest real SF Symbol, shown next to ours for size and weight.
 let peers = [
     "mark": "bird.fill", "newTab": "plus", "menu": "chevron.up", "search": "magnifyingglass", "voice": "mic", "close": "xmark",
-    "undo": "arrow.uturn.backward", "back": "chevron.backward", "forward": "chevron.forward", "reload": "arrow.clockwise",
+    "undo": "arrow.uturn.backward", "trash": "trash", "display": "slider.horizontal.2.square", "back": "chevron.backward", "forward": "chevron.forward", "reload": "arrow.clockwise",
     "share": "square.and.arrow.up", "find": "doc.text.magnifyingglass", "copy": "square.on.square", "edit": "pencil.line",
     "paste": "doc.on.clipboard", "openElsewhere": "arrow.up.forward.app", "favorite": "star", "favoriteFilled": "star.fill",
     "reader": "text.alignleft", "summarize": "text.append", "browseForMe": "sparkle.magnifyingglass", "privateTab": "theatermasks",

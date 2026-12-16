@@ -1,5 +1,7 @@
 # Tern Browser
 
+![Tern mark](docs/tern.svg)
+
 A small, fast, open source browser for iPhone and iPad, inspired by Arc Search. Everything is in reach of your thumb, and it has no accounts, no servers and no tracking.
 
 - **One tab stack:** swipe the bar to move between tabs, or pull it up for a sideways stack of cards. Run a thumb along the site icons to fly through it.

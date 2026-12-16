@@ -1,17 +1,17 @@
 # Tern's look
 
-A tern climbing to the right, drawn in three parts: a pair of swept wings, a forked body and the black cap. Both sides match exactly; the tilt is what gives it movement. `mark.py` holds the only drawing of the bird; the app icon, logo, `tern.mark` symbol and empty screen are all made from it.
+A banking tern with a forked tail. The body overlaps two swept wings, keeping the silhouette readable at small sizes. Edit the curves in `mark.py` and the palette in `brand.py`. All renditions share that drawing. The `Flight…` images are the empty-screen scene in separate parts on one canvas, so the app can spin the bird and beat its wings.
 
 ## Colors
 
 | | Light | Dark |
 |---|---|---|
-| Accent (slate) | `#4A6583` | `#8FB0D0` |
-| Bird in the logo | `#4A6583` | `#F4F8FB` |
-| Cap | `#14202C` | `#8FB0D0` |
-| App icon sky | `#A9C6E0` to `#4A6A8B` | `#2B3D50` to `#0F171F` |
+| Default accent (ocean) | `#175DCD` | `#82C5FF` |
+| Body in the logo | `#122D65` | `#FCFEFF` |
+| Near and far wings | `#137CC7`, `#24AABE` | `#6DDDEC`, `#70A1FF` |
+| App icon sky | `#147DE3` to `#14268C` | `#153768` to `#070D2B` |
 
-The app icon's bird is white, with a paler blue on the wings so they sit behind the body.
+The app icon uses separate Icon Composer layers. Check the [preview sheet](app-icon-preview.png) at 29, 60 and 120 pixels, including clear and tinted versions. The [website mark](../docs/tern.svg) exposes `body`, `wing` and `far-wing` paths. Its opening wing movement respects Reduce Motion.
 
 ## Icon rules
 
@@ -26,7 +26,7 @@ The app icon's bird is white, with a paler blue on the wings so they sit behind 
 
 1. Add the case to `Tern/Shared/Icon.swift`.
 2. Add a function with the same name to `icons.py` and list it in `ALL`. `Pen` gives you the line weights; `p.pick(a, b, c)` sets a value for Ultralight, Regular and Black. Every weight needs the same lines in the same order, and the build stops if they differ.
-3. Run `python3 Design/build.py --preview`. It rewrites the symbols, brand art and app icon in `Tern/Resources`, then updates `contact-sheet.png` and `app-icon-preview.png`. Larger sheets go to `/tmp/tern-design`.
+3. Run `python3 Design/build.py --preview`. It rewrites the symbols, brand art and app icon in `Tern/Resources` and the website mark in `docs/tern.svg`, then updates `contact-sheet.png` and `app-icon-preview.png`. Larger sheets go to `/tmp/tern-design`.
 4. Look at it at 22 pt next to its SF Symbol (add the match to `peers` in `preview.swift`).
 
 Don't edit the files in `Assets.xcassets/Icons`, `Assets.xcassets/Brand` or `AppIcon.icon` by hand; the next build replaces them. Needs only Xcode and Python 3.

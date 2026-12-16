@@ -46,12 +46,11 @@ class Pen:
 
 
 def mark(p):
-    s = p.pick(0.335, 0.345, 0.36)
-    gap = p.pick(8, 9.5, 10.5)
-    bird, cap = tern.bird(gap), tern.cap()
-    box = bounds([tern.banked(q, s) for q in (bird, cap)])
-    at = (-(box[0] + box[2]) / 2, -(box[1] + box[3]) / 2)
-    return [("primary", [tern.banked(bird, s, *at)]), ("secondary", [tern.banked(cap, s, *at)])]
+    body, wing, far = tern.body(), tern.wing(), tern.far_wing()
+    x0, y0, x1, y1 = bounds([body, wing, far])
+    s = p.pick(0.30, 0.32, 0.34)
+    at = place(-s * (x0 + x1) / 2, -s * (y0 + y1) / 2, sx=s)
+    return [("secondary", [xf(wing, at), xf(far, at)]), ("primary", [xf(body, at)])]
 
 
 # ---- toolbar
@@ -141,6 +140,15 @@ def share(p):
     tip = (0, -40 - p.g)
     return [("secondary", [p.line(box, start=p.tip, end=p.tip, run=23)]),
             ("primary", [p.line(line(tip, (0, 16)), end=p.tip), *p.wings(tip, -90, p.pick(24, 24, 25))])]
+
+
+def trash(p):
+    x, rim, low = 25 + p.g, -25, 41 + p.g
+    can = poly([(-x, rim), (-x + 4, low), (x - 4, low), (x, rim)], 9)
+    handle = poly([(-12.5, rim), (-12.5, -40 - p.g), (12.5, -40 - p.g), (12.5, rim)], 8)
+    ribs = [p.line(line((sx, -6), (sx * 0.9, 22)), p.thin * 0.86) for sx in (-8.5, 8.5)]
+    return [("secondary", [p.line(can), *ribs]),
+            ("primary", [p.line(line((-35 - p.g, rim), (35 + p.g, rim))), p.line(handle)])]
 
 
 def openElsewhere(p):
@@ -268,6 +276,16 @@ def textSize(p):
     low = 28 + p.g
     return [("secondary", letter(-31 - p.g, low, p.pick(13, 12.5, 12.5), p.pick(30, 31, 32), p.pick(3, 8.6, 10.5))),
             ("primary", letter(18 + p.g, low, p.pick(24, 23, 23), p.pick(58, 58, 60), p.w))]
+
+
+def display(p):
+    """Two sliders."""
+    x, r = 36 + p.g, p.pick(10.5, 10.5, 11)
+    rails, knobs = [], []
+    for y, at in ((-17, 13), (17, -13)):
+        rails += [p.line(line((-x, y), (at - r, y)), start=p.tip), p.line(line((at + r, y), (x, y)), end=p.tip)]
+        knobs.append(p.line(arc((at, y), r, 0, 360)))
+    return [("secondary", rails), ("primary", knobs)]
 
 
 def desktop(p):
@@ -413,7 +431,7 @@ def extensions(p):
 
 
 ALL = {f.__name__: f for f in (
-    mark, newTab, menu, search, voice, close, undo, back, forward, reload, share, find, copy, edit, paste,
+    mark, newTab, menu, search, voice, close, undo, trash, back, forward, reload, share, find, copy, edit, paste,
     openElsewhere, favorite, favoriteFilled, reader, summarize, browseForMe, privateTab, shield, shieldOff,
-    archive, settings, history, tabs, warning, translate, textSize, desktop,
+    archive, settings, history, tabs, warning, translate, display, textSize, desktop,
     zoomOut, readLater, darkPage, extensions)}

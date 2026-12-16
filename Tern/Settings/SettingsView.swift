@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isConfirmingClear = false
     @State private var hasCleared = false
     @State private var hasAccount = false
@@ -68,11 +69,29 @@ struct SettingsView: View {
 
                 Section("Appearance") {
                     Toggle("Darken Light Pages in Dark Mode", isOn: $settings.darkensPages)
-                    Picker("Accent Color", selection: $settings.accent) {
-                        ForEach(AccentChoice.allCases) { choice in
-                            Label { Text(choice.name) } icon: { Image(systemName: "circle.fill").foregroundStyle(choice.color) }
+                    // A menu picker's own label drops the dot and keeps the old color after a change.
+                    Menu {
+                        Picker("Accent Color", selection: $settings.accent) {
+                            ForEach(AccentChoice.allCases) { choice in
+                                Label { Text(choice.name) } icon: { choice.swatch(for: colorScheme) }
+                            }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("Accent Color").foregroundStyle(Color.primary)
+                            Spacer(minLength: 8)
+                            Circle().fill(settings.accent.color).frame(width: 14, height: 14)
+                            Text(settings.accent.name)
+                            Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).padding(.leading, -4)
+                        }
+                        .foregroundStyle(settings.accent.color)
+                        .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Accent Color")
+                    .accessibilityValue(settings.accent.name)
                 }
 
                 if BrowseForMe.isAvailable {

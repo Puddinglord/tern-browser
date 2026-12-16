@@ -58,7 +58,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - Three lists with one search field: Reading List, Devices (tabs open on your other devices) and Archive (grouped by day). Tap to open, swipe to delete.
 
 ### Settings
-- A standard grouped list. No custom styling needed.
+- A standard grouped list. The accent color row shows the color beside its name, and its menu shows each color as it is.
 
 ## Screen sizes
 
@@ -107,9 +107,9 @@ Use SwiftUI `.sensoryFeedback`, kept light:
 - Materials: Liquid Glass for everything that floats over content: the toolbar, search field, sheets, buttons, tips and toasts. A light tint keeps them readable over busy pages. Let the system handle light/dark.
 - Type: SF Pro through text styles (`.body`, `.subheadline`, etc.) so Dynamic Type works. Chrome stays usable up to the largest accessibility sizes.
 - Icons: Tern's own symbol set (see `Design/README.md`), built as custom symbols so it follows text size and weight. Regular weight, at the same size across the toolbar.
-- Color: mostly neutral. One accent color for selection, the progress line and the tab badge. Default to a calm slate blue (a nod to the tern) and let users change it.
+- Color: mostly neutral. One accent color for selection, the progress line and the active tab. Default to ocean blue and keep slate and the other accents available.
 - Corners: page cards and sheets follow the device's display corner radius.
-- App icon: a simple tern silhouette. See `Design/README.md`.
+- The app icon uses a white forked body over two blue glass wings. The same silhouette crosses a warm sun above the search panel. See `Design/README.md`.
 - Icons: one chunky, rounded line for all of them, in a soft slate (`.icon`) rather than black, so they're easy to read without shouting. Titles and text stay at full strength. With Increase Contrast on, icons match the text.
 
 ## Discoverability

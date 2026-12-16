@@ -34,7 +34,7 @@ final class AppSettings {
         darkensPages = bool("darkensPages", default: true)
         undarkenedHosts = Set(defaults.stringArray(forKey: "undarkenedHosts") ?? [])
         zoomByHost = defaults.dictionary(forKey: "zoomByHost") as? [String: Double] ?? [:]
-        accent = defaults.string(forKey: "accent").flatMap(AccentChoice.init) ?? .slate
+        accent = defaults.string(forKey: "accent").flatMap(AccentChoice.init) ?? .ocean
         browseForMe = bool("browseForMe", default: false)
     }
 
@@ -80,13 +80,14 @@ enum ArchiveDelay: String, CaseIterable, Identifiable {
 }
 
 enum AccentChoice: String, CaseIterable, Identifiable {
-    case slate, teal, green, amber, coral, plum
+    case ocean, slate, teal, green, amber, coral, plum
 
     var id: Self { self }
     var name: String { rawValue.capitalized }
 
     var color: Color {
         switch self {
+        case .ocean: Self.dynamic(light: 0x175DCD, dark: 0x82C5FF)
         case .slate: Self.dynamic(light: 0x4A6583, dark: 0x8FB0D0)
         case .teal: Self.dynamic(light: 0x1F7A7A, dark: 0x66C2C0)
         case .green: Self.dynamic(light: 0x3E7B4C, dark: 0x86C793)
@@ -94,6 +95,13 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         case .coral: Self.dynamic(light: 0xB54A3C, dark: 0xF09585)
         case .plum: Self.dynamic(light: 0x7A4A86, dark: 0xC79BD2)
         }
+    }
+
+    /// A dot for menus, which paint over symbols in their own color unless the picture brings its own.
+    func swatch(for scheme: ColorScheme) -> Image {
+        let color = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light))
+        let dot = UIImage(systemName: "circle.fill")?.withTintColor(color, renderingMode: .alwaysOriginal)
+        return Image(uiImage: dot ?? UIImage())
     }
 
     private nonisolated static func dynamic(light: Int, dark: Int) -> Color {
