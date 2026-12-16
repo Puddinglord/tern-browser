@@ -1,0 +1,10 @@
+// Copy to Local.xcconfig and fill in your Apple developer team ID.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// For syncing through iCloud. Needs a paid developer account and your own bundle and container names.
+// TERN_CLOUD_CONTAINER = iCloud.com.example.tern
+// TERN_ENTITLEMENTS = Tern/App/Cloud.entitlements
+
+// Once Apple has granted the default browser and Private Cloud Compute entitlements, use these instead.
+// TERN_ENTITLEMENTS = Tern/App/Tern.entitlements
+// TERN_PRIVATE_CLOUD_COMPUTE = YES

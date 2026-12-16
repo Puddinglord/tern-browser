@@ -1,0 +1,8 @@
+// Off unless your Apple developer account has an iCloud container for Tern. See "iCloud" in the README.
+TERN_CLOUD_CONTAINER =
+// Tern/App/Cloud.entitlements turns on iCloud alone. Tern/App/Tern.entitlements adds what Apple has to grant first.
+TERN_ENTITLEMENTS =
+TERN_PRIVATE_CLOUD_COMPUTE = NO
+
+// Your own signing settings. This file is ignored by git.
+#include? "Local.xcconfig"
