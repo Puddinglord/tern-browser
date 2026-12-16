@@ -66,14 +66,14 @@ enum LanguageEngine {
 
     static func isTooLong(_ error: any Error) -> Bool { problem(error) == .tooLong }
 
-    static func message(for error: any Error) -> String {
+    static func message(for error: any Error, isPage: Bool = true) -> String {
         switch problem(error) {
         case .dailyLimit: "You've reached today's limit for summaries. Try again tomorrow."
         case .offline: "Check your connection and try again."
         case .busy: "Too many requests right now. Try again in a moment."
-        case .refused: "Apple's model won't summarize this page."
-        case .language: "This page's language isn't supported yet."
-        case .tooLong, .other: "The summary didn't work this time. Try again."
+        case .refused: isPage ? "Apple's model won't summarize this page." : "Apple's model won't answer this one."
+        case .language: isPage ? "This page's language isn't supported yet." : "This language isn't supported yet."
+        case .tooLong, .other: isPage ? "The summary didn't work this time. Try again." : "The answer didn't work this time. Try again."
         }
     }
 }
@@ -153,7 +153,7 @@ enum Summarizer {
     }
 }
 
-enum TextChunker {
+nonisolated enum TextChunker {
     /// Splits text into pieces no longer than the limit, at paragraph breaks where possible.
     static func split(_ text: String, limit: Int) -> [String] {
         var chunks: [String] = []

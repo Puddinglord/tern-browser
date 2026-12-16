@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Browse for Me · Tern interaction study</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font:
+          16px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Helvetica Neue",
+          sans-serif;
+        color: #132a45;
+        --paper: #fff;
+        --muted: #51637b;
+        --line: #173c621a;
+        --tint: #e9f2ff;
+        --blue: #1158c5;
+        --sky: #d3eafe;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        place-items: center;
+        background: #d5ebff;
+      }
+      #coast {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 340px 392px;
+        align-items: center;
+        gap: clamp(28px, 8vw, 180px);
+        padding: 30px 0;
+      }
+      aside {
+        color: #102b48;
+        align-self: start;
+        margin-top: 112px;
+      }
+      .logo,
+      header,
+      .source,
+      footer,
+      .item,
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .logo {
+        font-weight: 650;
+      }
+      h1 {
+        font-size: clamp(56px, 6vw, 86px);
+        line-height: 0.96;
+        letter-spacing: -0.065em;
+        margin: 38px 0 26px;
+      }
+      aside p {
+        font-size: 18px;
+        max-width: 320px;
+      }
+      aside small {
+        display: block;
+        font-weight: 600;
+        margin-top: 24px;
+      }
+      button {
+        cursor: pointer;
+        font: inherit;
+        font-weight: 570;
+        border: 0;
+        color: var(--blue);
+        background: var(--tint);
+        border-radius: 24px;
+        padding: 11px 16px;
+        transition: transform 0.16s ease;
+      }
+      button:active {
+        transform: scale(0.96);
+      }
+      button:focus-visible {
+        outline: 3px solid #148be9;
+        outline-offset: 1px;
+      }
+      article {
+        background: linear-gradient(var(--sky), var(--paper) 210px);
+        border-radius: 44px;
+        padding: 24px 21px 18px;
+        box-shadow:
+          0 20px 65px #02234838,
+          inset 0 1px #fff9;
+        border: 6px solid #102439;
+        overflow: hidden;
+      }
+      header,
+      footer,
+      .item {
+        justify-content: space-between;
+      }
+      header {
+        font-size: 14px;
+        font-weight: 650;
+      }
+      header button {
+        background: var(--paper);
+        font-size: 14px;
+      }
+      h2 {
+        margin: 18px 0;
+        font-size: 27px;
+        line-height: 1.11;
+        letter-spacing: -0.04em;
+      }
+      #sources {
+        display: flex;
+        overflow: auto;
+        gap: 10px;
+        margin: 0 -21px;
+        padding: 3px 21px 9px;
+        scrollbar-width: none;
+        scroll-snap-type: x proximity;
+        scroll-padding: 21px;
+      }
+      .source {
+        background: var(--paper);
+        box-shadow: 0 2px 5px #1941670c;
+        border: 1px solid var(--line);
+        padding: 7px 10px 7px 7px;
+        color: inherit;
+        text-align: left;
+        flex-shrink: 0;
+        border-radius: 16px;
+        font-size: 14px;
+        scroll-snap-align: start;
+      }
+      .source canvas {
+        height: 48px;
+        width: 48px;
+        border-radius: 10px;
+      }
+      .source small,
+      .item small {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      #status,
+      footer {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #status {
+        margin: 12px 0;
+      }
+      #answer {
+        min-height: 308px;
+      }
+      #answer p {
+        margin: 0 0 16px;
+        font-size: 18px;
+        line-height: 1.5;
+        letter-spacing: -0.013em;
+      }
+      .ref {
+        display: inline-grid;
+        place-items: center;
+        font-size: 12px;
+        min-width: 23px;
+        min-height: 23px;
+        padding: 0;
+        vertical-align: 2px;
+        margin-left: 4px;
+        position: relative;
+      }
+      .ref::after {
+        content: "";
+        position: absolute;
+        inset: -8px -2px;
+      }
+      .item {
+        padding: 11px 0;
+        border-top: 1px solid var(--line);
+        font-size: 15px;
+      }
+      .item strong {
+        font-size: 16px;
+        display: block;
+      }
+      .controls {
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 16px;
+      }
+      .controls button {
+        font-size: 14px;
+      }
+      footer {
+        padding-top: 12px;
+        margin-top: 14px;
+        border-top: 1px solid var(--line);
+      }
+      footer button {
+        padding: 9px 0;
+        background: none;
+      }
+      dialog {
+        width: min(355px, 92%);
+        border: 0;
+        border-radius: 28px;
+        background: var(--paper);
+        padding: 24px;
+        color: inherit;
+        box-shadow: 0 18px 80px #06152c42;
+      }
+      dialog::backdrop {
+        background: #0624485e;
+        backdrop-filter: blur(5px);
+      }
+      dialog h2 {
+        font-size: 22px;
+      }
+      blockquote {
+        margin: 18px 0;
+        background: var(--tint);
+        border-radius: 16px;
+        padding: 18px;
+        font-size: 18px;
+      }
+      dialog small {
+        color: var(--muted);
+      }
+      dialog .source {
+        width: 100%;
+        margin-bottom: 10px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .source,
+        #answer > *,
+        dialog[open] {
+          animation: settle 0.32s ease-out backwards;
+        }
+        #answer > :nth-child(2) {
+          animation-delay: 0.07s;
+        }
+        #answer > :nth-child(3) {
+          animation-delay: 0.14s;
+        }
+        @keyframes settle {
+          from {
+            opacity: 0;
+            transform: translateY(7px);
+          }
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color: #edf5ff;
+          --paper: #101d30;
+          --sky: #193b61;
+          --tint: #223b5c;
+          --blue: #9ac7ff;
+          --muted: #aec3dc;
+          --line: #badeff28;
+        }
+      }
+      @media (max-width: 850px) {
+        main {
+          display: flex;
+          flex-direction: column-reverse;
+          gap: 18px;
+          width: min(100%, 410px);
+          padding: 14px 8px;
+        }
+        article {
+          width: 100%;
+          border-width: 3px;
+          border-radius: 32px;
+        }
+        aside {
+          margin: 0;
+          width: 100%;
+          padding: 12px 20px;
+          border-radius: 22px;
+          background: #eaf5ffe8;
+        }
+        aside p,
+        h1 {
+          display: none;
+        }
+        aside small {
+          margin-top: 3px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="coast" aria-hidden="true"></canvas>
+    <main>
+      <aside>
+        <div class="logo">
+          <img src="../docs/tern.svg" width="38" height="38" alt="" /> Tern &nbsp; / &nbsp; Design preview
+        </div>
+        <h1>Browse<br />for Me</h1>
+        <p>
+          Tap a number to check the passage behind an answer. Ask a follow-up or replay the search to see how
+          the sources come together.
+        </p>
+        <small>Offline prototype · Fictional sources and answers</small>
+      </aside>
+      <article>
+        <header><span>Browse for Me</span><button id="replay">Replay search</button></header>
+        <h2 id="query">Which walk fits a short morning in Gull Bay?</h2>
+        <div id="sources" aria-label="Sources"></div>
+        <div id="status" role="status"></div>
+        <section id="answer" aria-label="Answer"></section>
+        <footer><span>Simulated on-device AI</span><button id="results">All results</button></footer>
+      </article>
+    </main>
+    <dialog aria-labelledby="title">
+      <small id="domain"></small>
+      <h2 id="title"></h2>
+      <div id="detail"></div>
+      <form method="dialog"><button>Done</button></form>
+    </dialog>
+    <script src="../docs/coast.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const sources = [
+        [
+          "Harbor Loop",
+          "parks.example",
+          "afternoon",
+          "The paved Harbor Loop starts at the ferry pier. Allow 35 minutes to walk its 1.8 km circuit.",
+        ],
+        [
+          "Headland Trail",
+          "walks.example",
+          "winter",
+          "From Cliff Road, follow the 4 km Headland Trail to the lighthouse and back. The return walk takes 80 minutes, including a steep climb.",
+        ],
+        [
+          "Breakfast on the pier",
+          "pier.example",
+          "evening",
+          "The kiosk beside the ferry pier serves breakfast daily from 7 to 11 am. There are benches facing the bay.",
+        ],
+      ];
+      const question = $("query").textContent;
+      const ref = (id) =>
+        '&#8288;<button class="ref" aria-label="Read source ' +
+        id +
+        '" data-source="' +
+        id +
+        '">' +
+        id +
+        "</button>";
+      const answers = [
+        "<p>Take the <strong>Harbor Loop</strong>. The paved circuit takes about 35 minutes." +
+          ref(1) +
+          " Allow 80 minutes for the Headland Trail." +
+          ref(2) +
+          "</p>" +
+          '<div class="item"><div><strong>Harbor Loop</strong><small>1.8 km · Paved</small></div><div>35 min ' +
+          ref(1) +
+          "</div></div>" +
+          '<div class="item"><div><strong>Headland Trail</strong><small>4 km · Steep climb</small></div><div>80 min ' +
+          ref(2) +
+          "</div></div>" +
+          '<div class="controls"><button data-turn="1">Where do I start?</button><button data-turn="2">Breakfast nearby?</button></div>',
+        "<p>Start at the ferry pier for the Harbor Loop." +
+          ref(1) +
+          " If you choose the longer Headland Trail, start at Cliff Road." +
+          ref(2) +
+          "</p>",
+        "<p>The kiosk at the ferry pier serves breakfast from <strong>7 to 11 am</strong> daily." +
+          ref(3) +
+          " It’s right where the Harbor Loop begins." +
+          ref(1) +
+          "</p>",
+      ];
+      function card(index) {
+        const [title, host, hour] = sources[index];
+        const button = document.createElement("button");
+        button.className = "source";
+        button.dataset.source = index + 1;
+        button.innerHTML =
+          '<canvas aria-hidden="true"></canvas><span>' +
+          title +
+          "<small>" +
+          (index + 1) +
+          " · " +
+          host +
+          "</small></span>";
+        paintCoast(button.querySelector("canvas"), hour);
+        return button;
+      }
+      function answer(turn = 0) {
+        $("query").textContent = [question, "Where do I start?", "Breakfast nearby?"][turn];
+        $("status").textContent = turn ? "Using the same 3 sources" : "3 sources · Answer ready";
+        $("answer").innerHTML =
+          answers[turn] + (turn ? '<button data-turn="0">← Original answer</button>' : "");
+      }
+      let timer;
+      function stop() {
+        clearInterval(timer);
+        timer = null;
+        $("replay").textContent = "Replay search";
+      }
+      $("replay").onclick = () => {
+        if (timer) {
+          stop();
+          $("status").textContent = "Stopped";
+          $("answer").innerHTML = "<p>Search stopped. You can still check the sources above.</p>";
+          return;
+        }
+        $("query").textContent = question;
+        $("replay").textContent = "Stop";
+        $("sources").replaceChildren();
+        $("answer").replaceChildren();
+        $("status").textContent = "Searching…";
+        let read = 0;
+        timer = setInterval(() => {
+          if (read < sources.length) {
+            $("sources").append(card(read++));
+            $("status").textContent = "Read " + read + " of 3 pages";
+          } else if (read++ === 3) {
+            $("status").textContent = "Comparing the two routes…";
+          } else {
+            stop();
+            answer();
+          }
+        }, 650);
+      };
+      const dialog = document.querySelector("dialog");
+      $("results").onclick = () => {
+        $("title").textContent = "Search results";
+        $("domain").textContent = "Sample pages";
+        $("detail").replaceChildren(...sources.map((_, i) => card(i)));
+        dialog.showModal();
+      };
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        if (button.hasAttribute("data-turn")) {
+          answer(Number(button.dataset.turn));
+          $("query").tabIndex = -1;
+          $("query").focus();
+        }
+        if (button.dataset.source) {
+          const [title, host, , quote] = sources[button.dataset.source - 1];
+          $("title").textContent = title;
+          $("domain").textContent = host + " · Sample passage";
+          const block = document.createElement("blockquote");
+          block.textContent = quote;
+          $("detail").replaceChildren(block);
+          if (!dialog.open) dialog.showModal();
+          dialog.querySelector("form button").focus();
+        }
+      });
+      $("sources").append(...sources.map((_, i) => card(i)));
+      answer();
+    </script>
+  </body>
+</html>

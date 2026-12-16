@@ -79,11 +79,16 @@ Build these in order. Each one should leave the app in a working, buildable stat
   - Handle usage-limit and availability errors with a short message, not a crash or spinner.
 - Voice search using on-device speech recognition.
 
-### M7: Browse for Me (experimental, off by default)
-Getting search results for free is the hard part, since search APIs cost money.
-- Approach: load the user's chosen search engine results page in a hidden WKWebView on the device, take the top ~5 organic links, fetch and extract their text, and summarize them with PCC into a native answer page with a source carousel.
-- Behind a setting labeled experimental. Scraping results pages may break or conflict with a search engine's terms, so keep it isolated and easy to remove.
-- If PCC isn't available, don't offer this feature (the on-device context is too small).
+### M7: Browse for Me
+Opens the search engine's results in a web view nobody sees, reads up to five of the pages side by side, and has Apple's on-device model write a short answer and a list of finds that link to where they came from. On by default, with a switch in Settings. Hidden in private searches and when the model isn't available. The normal search is always one tap away.
+
+- Runs only on the device, never on Private Cloud Compute. The search engine and the sites get normal web requests, without cookies from regular browsing and with the same blocking. Nothing is added to history or saved.
+- After five seconds, three pages are enough. A page that can't be read is stood in for by the few lines the search engine gave.
+- Only the passages that have to do with the search go to the model, as it can take in about 4,000 tokens.
+- The model writes plain text in two turns, the answer and then the list. Guided generation was slower and refused ordinary searches like "flu symptoms".
+- Small models make things up, so what it writes is checked. A find is linked to the page that backs it up, whatever number the model gave, and is left out when no page does or when it has a number the page doesn't. This catches a lot, not everything, and the screen says so.
+- `SearchResults.js` depends on how results pages are laid out and can break at any time. Tried with DuckDuckGo, Google and Bing. If nothing is found with another engine, it offers DuckDuckGo.
+- Not built: questions about an answer, and seeing the exact passage a find came from. [The original proposal](Design/BrowseForMe.md) has both.
 
 ### Added since
 - **Tab stack:** every tab in one sideways stack, with a strip of site icons to run a thumb along. No tab groups. See DESIGN.md.
@@ -99,7 +104,7 @@ Getting search results for free is the hard part, since search APIs cost money.
 - Search the Library by title or address, including a local History shelf grouped by last visit. Delete individual visits by swiping. Recent results can switch to a matching tab, and typed search includes saved reads.
 - Closing the final card or a whole stack leaves Undo available in Search for six seconds. Restore the original selection when the stack is empty.
 - Private search matches only open private tabs. Voice search follows the mode chosen when recording starts. Private summaries use only the on-device model. The app switcher hides windows containing private tabs or an active private search.
-- First navigations with blocking enabled wait for the same bundled rules as subsequent navigations.
+- First navigations with blocking enabled wait for the same bundled rules as subsequent navigations. Browse for Me always offers the regular search, also when it fails.
 
 ## Out of scope
 Accounts, file downloads manager, Call Arc-style phone-to-ear voice answers, any paid or keyed AI provider.

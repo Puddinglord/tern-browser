@@ -39,7 +39,7 @@ struct BrowserView: View {
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .clipped()
-        .statusBarText(on: deck.isActive || store.selected == nil || state.fold.isShowing ? nil : statusBarColor)
+        .statusBarText(on: deck.isActive || store.selected == nil || state.isBrowsing || state.fold.isShowing ? nil : statusBarColor)
         .sensoryFeedback(.impact(weight: .light), trigger: cycles + deck.steps)
         .sensoryFeedback(.impact(weight: .medium), trigger: store.recentlyClosed.count) { $1 > $0 }
         .sensoryFeedback(.selection, trigger: deck.focusedIndex) { _, _ in deck.isOpen }

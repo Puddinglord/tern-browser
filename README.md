@@ -17,6 +17,8 @@ It needs iOS 26 or later, and uses iOS 27 features where they're available.
 
 Tap **+** to search or hold it for voice search. Swipe along the toolbar to switch tabs, or pull it up and scrub the icon strip. Pinch an article at minimum zoom to summarize it on supported devices. Tap the folded card to return.
 
+As you type a search, **Browse for Me** beside it reads the top results and writes a short answer with links. Apple Intelligence does this on your device, so it needs one that supports it.
+
 To bring your tabs over, copy a list of links from your old browser and choose **Settings → Import Tabs**. Review the links before adding them. Tern skips repeats and keeps your current page open. **Export Open Tabs** shares a plain list of regular web links from this window. The Library includes searchable history and an archive of inactive tabs.
 
 ## Build
@@ -40,9 +42,9 @@ Sync is off until you set an iCloud container in `Config/Local.xcconfig`. It nee
 Two features need Apple's approval first:
 
 - Being the default browser: [request the entitlement](https://developer.apple.com/contact/request/default-browser-entitlement/).
-- Longer summaries and Browse for Me, with Apple's models on [Private Cloud Compute](https://developer.apple.com/private-cloud-compute/).
+- Longer summaries, with Apple's models on [Private Cloud Compute](https://developer.apple.com/private-cloud-compute/).
 
-Once granted, point `TERN_ENTITLEMENTS` at `Tern/App/Tern.entitlements` and set `TERN_PRIVATE_CLOUD_COMPUTE = YES`. Until then, summaries use the on-device model and Browse for Me stays hidden.
+Once granted, point `TERN_ENTITLEMENTS` at `Tern/App/Tern.entitlements` and set `TERN_PRIVATE_CLOUD_COMPUTE = YES`. Until then, summaries use the on-device model. Browse for Me always does.
 
 ## Testing
 

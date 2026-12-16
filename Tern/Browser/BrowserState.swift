@@ -7,7 +7,6 @@ final class BrowserState {
     enum Sheet: Identifiable {
         case settings, library, importTabs
         case voice(isPrivate: Bool)
-        case browseForMe(String)
 
         var id: String {
             switch self {
@@ -15,7 +14,6 @@ final class BrowserState {
             case .library: "library"
             case .voice: "voice"
             case .importTabs: "importTabs"
-            case .browseForMe: "browseForMe"
             }
         }
     }
@@ -46,6 +44,9 @@ final class BrowserState {
     @ObservationIgnored private var panelChanges = 0
     var search: Search? { if case .search(let search) = panel { search } else { nil } }
     var sheet: Sheet?
+    /// The last answer. It stays until the next one, so it's still there after opening one of its pages. Never saved.
+    private(set) var browse: BrowseForMe?
+    private(set) var isBrowsing = false
     var article: Article?
     var translation: TranslationSession.Configuration?
     let deck: TabDeck
@@ -110,6 +111,27 @@ final class BrowserState {
             self.panel = nil
             completion?()
         }
+    }
+
+    // MARK: Browse for Me
+
+    func browse(for query: String, searchURL: URL) {
+        if browse?.query != query || browse?.isFresh != true {
+            browse?.stop()
+            browse = BrowseForMe(query: query)
+            browse?.start(searchURL: searchURL)
+        }
+        withAnimation(Self.transition) { isBrowsing = true }
+    }
+
+    func closeBrowse() {
+        if browse?.phase != .done { browse?.stop() }
+        withAnimation(Self.transition) { isBrowsing = false }
+    }
+
+    func forgetBrowse() {
+        browse?.stop()
+        (browse, isBrowsing) = (nil, false)
     }
 
     /// Shares from the toolbar, as a sheet on iPhone and a popover on iPad.

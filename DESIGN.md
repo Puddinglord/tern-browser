@@ -50,6 +50,14 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - The card sways over a moving sky while the page is read. Words arrive soft and sharpen from left to right, and the sky calms down behind them.
 - Tap the card, close, or pull down to open the page again. With Reduce Motion it fades instead.
 
+### Browse for Me
+- A gray tag at the end of every search as you type. Tapping the row itself still searches the normal way. Never shown for an address, in a private search, or without Apple Intelligence.
+- It opens over the whole window on the same sky as summaries, with the search as its title. Below it, the sources are a row of cards that fill in with each page's photo and title as it's read, and a line says what's happening: "Searching", "Read 2 of 5 pages". No made-up percentages.
+- One or two sentences answer the search, then a list of finds. Each has a name, a line about it and the site it came from, and the whole row opens that page in a new tab.
+- "All Results" opens the normal search at any time. Copy takes the links along. Text fades out before it reaches these buttons, so they're always readable.
+- Closing it keeps the last answer. An empty search offers it as "Back to your last answer", so opening a page from it never loses the rest. Only the last one is kept, in memory, until Tern quits or browsing data is cleared. Asking the same thing again after an hour searches again.
+- With Reduce Motion the sky holds still and things fade in place.
+
 ### Tabs: the stack
 - Every tab lives in **one stack**, in order of use. There are no tab groups. The stack always runs sideways, on every device and screen. Each newer card covers the edge of the one before, and older ones tuck behind with an edge and icon showing. It opens with the previous tab in the middle and the current one at its side, so one tap goes back. Behind the cards is Tern's sky.
 - Pulling the toolbar up lifts the page into the stack under the finger. Swiping sideways slides between tabs without opening it.

@@ -5,6 +5,7 @@ import WebKit
 struct SettingsView: View {
     @Environment(TabStore.self) private var store
     @Environment(AppSettings.self) private var settings
+    @Environment(BrowserState.self) private var state
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -106,10 +107,8 @@ struct SettingsView: View {
                 if BrowseForMe.isAvailable {
                     Section {
                         Toggle("Browse for Me", isOn: $settings.browseForMe)
-                    } header: {
-                        Text("Experimental")
                     } footer: {
-                        Text("Reads a few top results and writes one answer with links to the sources.")
+                        Text("Reads the top results for a search and writes one answer with links. Apple Intelligence writes it on this device. Your search engine and the pages it reads get normal web requests.")
                     }
                 }
 
@@ -143,6 +142,7 @@ struct SettingsView: View {
         try? context.delete(model: ArchivedTab.self)
         try? context.save()
         SiteIcons.shared.removeAll()
+        state.forgetBrowse()
         await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
         hasCleared = true
     }

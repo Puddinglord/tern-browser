@@ -33,6 +33,11 @@ struct RootView: View {
             case .search(let search): SearchView(layout: state.layout, request: search).transition(.identity)
             case nil: EmptyView()
             }
+            if state.isBrowsing, let browse = state.browse {
+                BrowseForMeView(layout: state.layout, model: browse) { show($0) }
+                    .id(ObjectIdentifier(browse))
+                    .transition(UIAccessibility.isReduceMotionEnabled ? .opacity : .opacity.combined(with: .offset(y: 40)))
+            }
             if let message = store.message { MessageToast(message: message) }
             if needsCover { privacyCover }
         }
@@ -101,7 +106,6 @@ struct RootView: View {
                 show(settings.searchURL(for: text), isPrivate: isPrivate)
             }
             .presentationDetents([.height(320)])
-        case .browseForMe(let query): BrowseForMeView(query: query) { show($0) }
         }
     }
 
@@ -110,6 +114,7 @@ struct RootView: View {
         store.open(url, isPrivate: isPrivate)
         state.deck.dismiss()
         state.closePanel()
+        if state.isBrowsing { state.closeBrowse() }
     }
 
     private func openFromOutside(_ url: URL) {

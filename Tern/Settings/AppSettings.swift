@@ -35,7 +35,7 @@ final class AppSettings {
         undarkenedHosts = Set(defaults.stringArray(forKey: "undarkenedHosts") ?? [])
         zoomByHost = defaults.dictionary(forKey: "zoomByHost") as? [String: Double] ?? [:]
         accent = defaults.string(forKey: "accent").flatMap(AccentChoice.init) ?? .ocean
-        browseForMe = bool("browseForMe", default: false)
+        browseForMe = bool("browseForMe", default: true)
     }
 
     func searchURL(for query: String) -> URL {

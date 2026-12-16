@@ -84,6 +84,12 @@ struct SearchView: View {
                     hint("Private search", "History and search suggestions are off. Close private tabs to end the session.", .privateTab)
                 } else {
                     if !favorites.isEmpty { favoritesRow.padding(.vertical, 8) }
+                    if settings.browseForMe, let answer = state.browse, answer.phase == .done {
+                        SuggestionRow(suggestion: Suggestion(title: answer.query, detail: String(localized: "Back to your last answer"),
+                                                             icon: .browseForMe, action: .browseForMe(answer.query))) {
+                            perform(.browseForMe(answer.query))
+                        }
+                    }
                     ForEach(recent) { suggestion in
                         SuggestionRow(suggestion: suggestion) { perform(suggestion.action) }
                     }
@@ -283,7 +289,8 @@ struct SearchView: View {
         case .search(let query): open(settings.searchURL(for: query))
         case .browseForMe(let query):
             isFocused = false
-            state.sheet = .browseForMe(query)
+            state.browse(for: query, searchURL: settings.searchURL(for: query))
+            state.closePanel()
         }
     }
 
