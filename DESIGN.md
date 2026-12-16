@@ -40,7 +40,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 
 ### Page menu (chevron)
 - The same kind of panel as search, light or dark with the page. Top to bottom: an address capsule (back, forward, site, copy, reload), four square buttons (Find on Page, Summarize, Favorite, Share), Display Options, extensions, ad blocking for this site, then Read Later and Settings side by side.
-- Display Options slides in within the panel: Reader, Translate, Page Zoom, Desktop Site, darkening for this site, and Open in Another App.
+- Everything is on this one panel, with no second screen to come back from. Display Options unfolds in place and stays the way it was left, open at first: Translate, Reader, Page Zoom, Desktop Site, darkening for this site, and Open in Another App.
 - Ad blocking isn't at the very bottom, because a double tap on the arrow would land there and turn it off.
 - Translate replaces the text in place, on the device.
 - Long-press the chevron to go straight to the share sheet.
