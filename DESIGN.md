@@ -20,7 +20,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
   - Two overlapping, nearly square pages mirror the menu arrow on the right. Show recent snapshots where available and mask private pages. Only VoiceOver announces the count.
   - The wide "+" opens a new search and stays at the exact midpoint of the window.
   - The up arrow opens the page menu.
-- No address bar. A thin line of light runs along the top edge of the toolbar while a page loads.
+- No address bar. A 3 pt line of light runs along the top edge of the toolbar while a page loads, built around the accent color (indigo in a private tab). Vivid colors flow through it and glow over the page and the bar. Its bright tip throws off a few sparks and flares when the page jumps ahead. It only moves forward. After 0.6s without progress it creeps on slowly while comets run the full width, until the page moves again. When the page is done the whole line flashes and fades. It never takes touches or moves the page. With Reduce Motion it pulses in place.
 - Scrolling down slides the buttons away and leaves a low strip with the site's name, clear of the home indicator. They return on scroll up, at either end of the page, or with a tap.
 - In dark mode, light pages are darkened one element at a time. Photos, bright colors and parts that are already dark keep their design. It can be turned off everywhere or for one site.
 

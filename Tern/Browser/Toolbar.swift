@@ -53,7 +53,8 @@ struct Toolbar: View {
                     .opacity(store.selected == nil ? 0 : 1)
             }
             .clipped()
-            .overlay(alignment: .top) { progressLine }
+            // Outside the clipping, so its glow can reach over the edge of the page.
+            .overlay(alignment: .top) { LoadingBar() }
     }
 
     private var tint: UIColor? {
@@ -145,23 +146,6 @@ struct Toolbar: View {
                 let start = axis == .horizontal ? value.startLocation.x : value.startLocation.y
                 deck.endDrag(value, startedOnTabButton: start < 100, in: geometry)
             }
-    }
-
-    /// Light running along the top of the bar while a page loads.
-    private var progressLine: some View {
-        let page = store.selected?.page
-        let progress = page?.isLoading == true ? max(page?.progress ?? 0, 0.08) : 1
-        return GeometryReader { proxy in
-            LinearGradient(colors: [.accentColor.opacity(0.15), .accentColor], startPoint: .leading, endPoint: .trailing)
-                .frame(width: proxy.size.width * progress, height: 2.5)
-                .background { Capsule().fill(.tint).frame(height: 5).blur(radius: 6).opacity(0.8) }
-        }
-        .frame(height: 2.5)
-        .opacity(page?.isLoading == true && !deck.isOpen ? 1 : 0)
-        .animation(.easeOut(duration: 0.2), value: progress)
-        .animation(.easeOut(duration: 0.3), value: page?.isLoading)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
