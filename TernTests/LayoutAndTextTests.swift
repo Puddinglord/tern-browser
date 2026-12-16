@@ -68,5 +68,11 @@ struct TextTests {
         #expect(group(14) == .yesterday)
         #expect(group(9) == .thisWeek)
         #expect(group(8) == .older)
+
+        let dates = [15, 14, 14, 8, 3].map { calendar.date(from: DateComponents(year: 2026, month: 12, day: $0))! }
+        let groups = ArchiveGroup.split(dates, by: { $0 }, now: now, calendar: calendar)
+        #expect(groups.map(\.group) == [.today, .yesterday, .older])
+        #expect(groups.map(\.items.count) == [1, 2, 2])
+        #expect(ArchiveGroup.split([Date](), by: { $0 }).isEmpty)
     }
 }

@@ -14,7 +14,7 @@ struct ExtensionsView: View {
             Section {
                 ForEach(extensions.installed) { item in
                     row(item)
-                        .swipeActions { Button("Remove", role: .destructive) { removing = item } }
+                        .swipeToDelete("Remove") { removing = item }
                         .contextMenu { Button("Remove", role: .destructive) { removing = item } }
                 }
                 Button("Add from a File") { isChoosing = true }.disabled(extensions.isAdding)

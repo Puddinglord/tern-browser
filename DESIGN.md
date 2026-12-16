@@ -60,7 +60,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - Closing the last tab drops straight into Search. See No tabs.
 
 ### Library
-- Three lists with one search field: Reading List, Devices (tabs open on your other devices) and Archive (grouped by day). Tap to open, swipe to delete.
+- Four shelves share a search field. Saved holds the reading list. History and Archive group pages by day. Devices shows tabs from other devices. Tap to open. Swiping a local row shows a red trash circle to delete it. Switching shelves slides the old list out and the new one in, the way the glass in the control moves.
 
 ### Settings
 - A standard grouped list. The accent color row shows the color beside its name, and its menu shows each color as it is.

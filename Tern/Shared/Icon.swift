@@ -37,6 +37,17 @@ struct RowLabelStyle: LabelStyle {
     }
 }
 
+extension View {
+    /// Swipe to delete, as the red trash circle iOS uses, so it's plain that it removes something.
+    func swipeToDelete(_ title: LocalizedStringKey = "Delete", _ action: @escaping () -> Void) -> some View {
+        swipeActions {
+            Button(role: .destructive, action: action) { Label(title, icon: .trash).labelStyle(.iconOnly) }
+                // The window's accent color would win otherwise.
+                .tint(.red)
+        }
+    }
+}
+
 extension Label where Title == Text, Icon == Image {
     init(_ title: LocalizedStringKey, icon: Tern.Icon) {
         self.init { Text(title) } icon: { icon.image }

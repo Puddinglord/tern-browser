@@ -96,6 +96,7 @@ Getting search results for free is the hard part, since search APIs cost money.
 ## Returning to pages
 
 - Import an exported text list from Settings or an empty search panel. Preview and deselect individual links. Accept explicit HTTP and HTTPS links without embedded credentials, skipping repeats and regular tabs already open in this window. Import as regular tabs, loading just the first page if the stack was empty. Export regular web links newest first.
+- Search the Library by title or address, including a local History shelf grouped by last visit. Delete individual visits by swiping. Recent results can switch to a matching tab, and typed search includes saved reads.
 - Closing the final card or a whole stack leaves Undo available in Search for six seconds. Restore the original selection when the stack is empty.
 - Private search matches only open private tabs. Voice search follows the mode chosen when recording starts. Private summaries use only the on-device model. The app switcher hides windows containing private tabs or an active private search.
 - First navigations with blocking enabled wait for the same bundled rules as subsequent navigations.
