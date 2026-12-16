@@ -56,11 +56,14 @@ final class VoiceRecognizer {
             try await download.downloadAndInstall()
             message = nil
         }
+        try Task.checkCancellation()
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         if #available(iOS 27.0, *) {
             let input = try await CaptureInputSequenceProvider.providerWithSession(from: microphone, compatibleWith: [transcriber])
+            try Task.checkCancellation()
             session = input.captureSession
             try await analyzer.start(inputSequence: input.analyzerInputs)
+            try Task.checkCancellation()
             await Self.setRunning(true, input.captureSession)
         } else {
             let recorder = MicrophoneRecorder()
@@ -145,6 +148,8 @@ private final class MicrophoneRecorder {
 struct VoiceSearchView: View {
     let onFinish: (String) -> Void
     @State private var recognizer = VoiceRecognizer()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 24) {
@@ -161,11 +166,27 @@ struct VoiceSearchView: View {
             }
             .buttonStyle(.glassProminent)
             .buttonBorderShape(.circle)
+            .background {
+                if recognizer.isListening && !reduceMotion {
+                    // Signal an open microphone without sampling audio a second time.
+                    TimelineView(.animation(minimumInterval: 1 / 30)) { tick in
+                        let phase = tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
+                        Circle().stroke(.tint.opacity(0.45 * (1 - phase)), lineWidth: 2)
+                            .scaleEffect(1 + 0.36 * phase)
+                    }
+                }
+            }
             .disabled(recognizer.text.isEmpty)
             .opacity(recognizer.isListening ? 1 : 0.6)
             .accessibilityLabel("Search")
         }
         .padding(28)
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: { Icon.close.image.frame(width: 44, height: 44) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancel voice search")
+                .padding(8)
+        }
         .onAppear { recognizer.start() }
         .onDisappear { recognizer.stop() }
         .onChange(of: recognizer.isFinished) { onFinish(recognizer.text) }

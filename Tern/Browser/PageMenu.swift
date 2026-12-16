@@ -87,7 +87,7 @@ struct PageMenu: View {
     private var displayOptions: some View {
         VStack(spacing: 14) {
             group {
-                if Summarizer.isAvailable {
+                if Summarizer.isAvailable(isPrivate: tab?.isPrivate == true) {
                     row("Reader", icon: .reader, action: openReader)
                     Divider()
                 }
@@ -114,7 +114,7 @@ struct PageMenu: View {
     private var tiles: some View {
         HStack(alignment: .top, spacing: 12) {
             tile("Find on Page", icon: .find) { [page = tab?.page] in afterDismissing { page?.find() } }
-            if Summarizer.isAvailable {
+            if Summarizer.isAvailable(isPrivate: tab?.isPrivate == true) {
                 tile("Summarize", icon: .summarize) { afterDismissing { if let tab { state.fold.open(tab) } } }
             } else {
                 tile("Reader", icon: .reader, action: openReader)

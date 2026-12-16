@@ -27,19 +27,21 @@ struct RootView: View {
             .ignoresSafeArea(.keyboard)
             .onToolbarEdgeChange { rail = $0 }
 
+            if store.selected == nil { StartView() }
             switch state.panel {
             case .menu: PageMenu(layout: state.layout).transition(.identity)
             case .search(let search): SearchView(layout: state.layout, request: search).transition(.identity)
             case nil: EmptyView()
             }
             if let message = store.message { MessageToast(message: message) }
-            if scenePhase != .active, store.selected?.isPrivate == true { privacyCover }
+            if needsCover { privacyCover }
         }
         .tint(settings.accent.color)
         .translatesPages()
         .focusedSceneValue(\.browser, BrowserActions(store: store, state: state))
         .sheet(item: $state.sheet) { sheet in
             content(for: sheet)
+                .overlay { if needsCover { privacyCover } }
                 .sheetBesidePage(state.layout)
                 .tint(settings.accent.color)
         }
@@ -48,6 +50,7 @@ struct RootView: View {
                 if let tab = store.selected { store.openLink(url, from: tab) }
             }
                 .tint(settings.accent.color)
+                .overlay { if needsCover { privacyCover } }
                 .crossfadesWhenMotionIsReduced()
         }
         .onOpenURL(perform: openFromOutside)
@@ -85,11 +88,11 @@ struct RootView: View {
         switch sheet {
         case .settings: SettingsView()
         case .library: LibraryView()
-        case .voice:
+        case .voice(let isPrivate):
             VoiceSearchView { text in
                 state.sheet = nil
                 guard !text.isEmpty else { return }
-                show(settings.searchURL(for: text))
+                show(settings.searchURL(for: text), isPrivate: isPrivate)
             }
             .presentationDetents([.height(320)])
         case .browseForMe(let query): BrowseForMeView(query: query) { show($0) }
@@ -97,8 +100,8 @@ struct RootView: View {
     }
 
     /// Opens a page in a new tab and clears whatever is over it.
-    private func show(_ url: URL) {
-        store.open(url)
+    private func show(_ url: URL, isPrivate: Bool = false) {
+        store.open(url, isPrivate: isPrivate)
         state.deck.dismiss()
         state.closePanel()
     }
@@ -108,6 +111,12 @@ struct RootView: View {
         state.sheet = nil
         state.article = nil
         show(url)
+    }
+
+    private var needsCover: Bool {
+        // A private preview can also appear in the stack or the toolbar's miniature cards.
+        scenePhase != .active && (store.tabs.contains(where: \.isPrivate)
+            || (state.search != nil && state.searchIsPrivate))
     }
 
     /// Keeps private pages out of the app switcher.

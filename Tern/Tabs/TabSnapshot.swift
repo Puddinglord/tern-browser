@@ -25,8 +25,19 @@ struct SnapshotImage: View {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else if let placeholderURL {
                     GeometryReader { proxy in
-                        SiteIcon(url: placeholderURL, size: min(56, proxy.size.width * 0.4))
+                        if proxy.size.width < 44 {
+                            // A favicon or initial is hard to read at toolbar size.
+                            VStack(alignment: .leading, spacing: 3) {
+                                Capsule().fill(.tint).frame(width: 11, height: 3)
+                                Capsule().frame(width: 17, height: 2)
+                                Capsule().frame(width: 13, height: 2)
+                            }
+                            .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            SiteIcon(url: placeholderURL, size: min(56, proxy.size.width * 0.4))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                 }
             }

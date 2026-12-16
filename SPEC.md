@@ -88,9 +88,16 @@ Getting search results for free is the hard part, since search APIs cost money.
 ### Added since
 - **Tab stack:** every tab in one sideways stack, with a strip of site icons to run a thumb along. No tab groups. See DESIGN.md.
 - **Fuller page menu:** translate, page zoom, desktop site, reading list.
+- **No tabs:** Search can be put away, which leaves Tern's bird to play with above the toolbar.
 - **Dark pages:** light pages are darkened in dark mode.
 - **Web extensions:** loaded from .zip, .xpi or .crx files, or from a link to one, with what they can do shown first. They run in WebKit's own extension support and never see private tabs. Safari's installed extensions aren't available to other browsers.
 - **iCloud sync:** open tabs of other devices (to look at and open, never merged), reading list and favorites.
+
+## Returning to pages
+
+- Closing the final card or a whole stack leaves Undo available in Search for six seconds. Restore the original selection when the stack is empty.
+- Private search matches only open private tabs. Voice search follows the mode chosen when recording starts. Private summaries use only the on-device model. The app switcher hides windows containing private tabs or an active private search.
+- First navigations with blocking enabled wait for the same bundled rules as subsequent navigations.
 
 ## Out of scope
 Accounts, file downloads manager, Call Arc-style phone-to-ear voice answers, any paid or keyed AI provider.

@@ -12,43 +12,63 @@ struct SearchView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Query(sort: \Favorite.position) private var favorites: [Favorite]
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var text = ""
-    @State private var isPrivate = false
+    @State private var atTop = true
     @State private var localResults: [Suggestion] = []
     @State private var remoteResults: [String] = []
     @State private var recent: [Suggestion] = []
     @State private var clipboard: ClipboardContent?
     @FocusState private var isFocused: Bool
+    @State private var panelAnchor = ViewAnchor()
+    @State private var privateAnchor = ViewAnchor()
 
     private enum ClipboardContent { case link, text }
 
+    private var isPrivate: Bool { state.searchIsPrivate }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canDismiss: Bool { store.selected != nil }
+    private var hasPage: Bool { store.selected != nil }
+    private var opensKeyboard: Bool { settings.opensKeyboard || request.replacesCurrentPage }
 
     var body: some View {
         ZStack {
-            if !canDismiss { emptyState }
-            BottomPanel(layout: layout, tint: tint, onDismiss: canDismiss ? { dismiss() } : nil, canDrag: isResting, contentScrolls: true) {
+            BottomPanel(layout: layout, tint: tint, coversPage: hasPage, onDismiss: dismiss, canDrag: atTop, contentScrolls: true,
+                        waitsForKeyboard: opensKeyboard, anchor: panelAnchor) {
                 field
             } content: {
                 ScrollView { results.padding(.bottom, 4) }
+                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= -$0.contentInsets.top + 1 } action: { _, top in
+                        atTop = top
+                    }
+                    .id(isResting)
                     // One height for everything, so the panel holds still while typing.
-                    .frame(height: layout.size.height < 500 ? 96 : 250)
+                    .frame(height: layout.size.height < 500 ? 96 : min(250, layout.size.height * 0.29))
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.never)
                     .scrollIndicators(.hidden)
             }
+            .onPreferenceChange(PanelHeight.self) { [state] in state.searchPanelHeight = $0 }
+            .sensoryFeedback(.selection, trigger: isPrivate)
             // Private searches look different from the first moment.
             .environment(\.colorScheme, isPrivate ? .dark : colorScheme)
         }
         .onAppear {
             text = request.text
-            isPrivate = store.selected?.isPrivate == true
-            recent = Suggestions.recent(store: store)
-            if settings.opensKeyboard || request.replacesCurrentPage { isFocused = true }
+            if opensKeyboard { isFocused = true }
         }
         .task { await checkClipboard() }
-        .task(id: text) { await updateSuggestions() }
+        .task(id: SearchKey(text: text, isPrivate: isPrivate, engine: settings.searchEngine,
+                            showsSuggestions: settings.showsSearchSuggestions, sheet: state.sheet?.id)) {
+            if state.sheet == nil { await updateSuggestions() }
+        }
+    }
+
+    private struct SearchKey: Equatable {
+        let text: String
+        let isPrivate: Bool
+        let engine: SearchEngine
+        let showsSuggestions: Bool
+        let sheet: String?
     }
 
     private var tint: UIColor? {
@@ -58,10 +78,18 @@ struct SearchView: View {
     private var results: some View {
         VStack(spacing: 0) {
             if isResting {
+                if !hasPage, !store.recentlyClosed.isEmpty { UndoToast().padding(.bottom, 6) }
                 if let clipboard { pasteRow(clipboard) }
-                if !favorites.isEmpty { favoritesRow.padding(.vertical, 8) }
-                ForEach(recent) { suggestion in
-                    SuggestionRow(suggestion: suggestion) { perform(suggestion.action) }
+                if isPrivate {
+                    hint("Private search", "History and search suggestions are off. Close private tabs to end the session.", .privateTab)
+                } else {
+                    if !favorites.isEmpty { favoritesRow.padding(.vertical, 8) }
+                    ForEach(recent) { suggestion in
+                        SuggestionRow(suggestion: suggestion) { perform(suggestion.action) }
+                    }
+                    if favorites.isEmpty && recent.isEmpty && store.recentlyClosed.isEmpty {
+                        startActions
+                    }
                 }
             } else {
                 ForEach(suggestions) { suggestion in
@@ -69,6 +97,34 @@ struct SearchView: View {
                 }
             }
         }
+        .transition(.opacity)
+        .animation(Motion.fade, value: isResting)
+    }
+
+    private func hint(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, _ icon: Icon) -> some View {
+        HStack(spacing: 14) {
+            icon.image.font(.title3).foregroundStyle(.tint).frame(width: 40, height: 40)
+                .background(.tint.opacity(0.1), in: .circle)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(subtitle).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(14)
+        .contentShape(.rect)
+    }
+
+    private var startActions: some View {
+        VStack(spacing: 10) {
+            Button { state.sheet = .library } label: {
+                hint("Library", "Find your reading list, history and archived tabs.", .readLater)
+            }
+            .chromeShape(.rect(cornerRadius: 22))
+        }
+        .buttonStyle(PressFeedback())
+        .padding(.horizontal, 16)
     }
 
     /// Nothing typed yet, or the field still shows the address it opened with.
@@ -79,7 +135,9 @@ struct SearchView: View {
 
     private var field: some View {
         HStack(spacing: 0) {
-            TextField(isPrivate ? "Search privately…" : "Search…", text: $text)
+            Icon.search.image.font(.subheadline).foregroundStyle(.icon)
+                .padding(.trailing, 10).accessibilityHidden(true)
+            TextField(isPrivate ? "Search privately" : "Search or enter address", text: $text)
                 .focused($isFocused)
                 .keyboardType(.webSearch)
                 .textInputAutocapitalization(.never)
@@ -90,12 +148,13 @@ struct SearchView: View {
                 .frame(maxHeight: .infinity)
 
             if text.isEmpty {
-                Button { state.sheet = .voice } label: { Icon.voice.image.foregroundStyle(.icon).frame(width: 44, height: 48).contentShape(.rect) }
+                Button { state.sheet = .voice(isPrivate: isPrivate) } label: { Icon.voice.image.foregroundStyle(.icon).frame(width: 44, height: 48).contentShape(.rect) }
                     .accessibilityLabel("Voice search")
-                Button { withAnimation(.snappy(duration: 0.2)) { isPrivate.toggle() } } label: {
+                Button(action: togglePrivate) {
                     Icon.privateTab.image
                         .foregroundStyle(isPrivate ? AnyShapeStyle(.tint) : AnyShapeStyle(.icon))
                         .frame(width: 44, height: 48).contentShape(.rect)
+                        .anchored(by: privateAnchor)
                 }
                 .accessibilityLabel("Private tab")
                 .accessibilityValue(isPrivate ? "On" : "Off")
@@ -104,9 +163,9 @@ struct SearchView: View {
                     .accessibilityLabel("Clear text")
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
         .font(.body)
-        .padding(.leading, 20)
+        .padding(.leading, 16)
         .padding(.trailing, 6)
         .frame(minHeight: 48)
         .fixedSize(horizontal: false, vertical: true)
@@ -138,34 +197,12 @@ struct SearchView: View {
             }
             .frame(width: 72)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
         .contextMenu {
             Button("Move Left") { move(favorite, by: -1) }.disabled(favorite.id == favorites.first?.id)
             Button("Move Right") { move(favorite, by: 1) }.disabled(favorite.id == favorites.last?.id)
             Button("Remove", role: .destructive) { store.context.delete(favorite) }
         }
-    }
-
-    private var emptyState: some View {
-        Sky()
-            .ignoresSafeArea()
-            .overlay(alignment: .top) {
-                VStack(spacing: 22) {
-                    HStack {
-                        Button { state.sheet = .library } label: { Icon.archive.image.barCircle() }.accessibilityLabel("Library")
-                        Spacer()
-                        Button { state.sheet = .settings } label: { Icon.settings.image.barCircle() }.accessibilityLabel("Settings")
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.icon)
-                    if layout.size.height > 600 {
-                        Image("EmptyFlight").resizable().scaledToFit().frame(maxWidth: 160).accessibilityHidden(true)
-                    }
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-            }
-            .ignoresSafeArea(.keyboard)
     }
 
     private func pasteRow(_ content: ClipboardContent) -> some View {
@@ -185,7 +222,7 @@ struct SearchView: View {
         case .url(let url):
             results.insert(Suggestion(title: trimmed, detail: "Go to site", icon: .openElsewhere, action: .open(url)), at: 0)
         case .search(let query):
-            results.append(Suggestion(title: query, icon: .search, action: .search(query)))
+            results.insert(Suggestion(title: query, detail: settings.searchEngine.name, icon: .search, action: .search(query)), at: 0)
         case nil:
             break
         }
@@ -198,14 +235,14 @@ struct SearchView: View {
     }
 
     private func updateSuggestions() async {
+        remoteResults = []
         guard !trimmed.isEmpty, !isUnedited else {
+            recent = isPrivate ? [] : Suggestions.recent(store: store)
             localResults = []
-            remoteResults = []
             return
         }
-        localResults = Suggestions.local(for: trimmed, store: store)
+        localResults = Suggestions.local(for: trimmed, store: store, isPrivate: isPrivate)
         guard settings.showsSearchSuggestions, !isPrivate, case .search(let query) = AddressInput(trimmed) else {
-            remoteResults = []
             return
         }
         try? await Task.sleep(for: .milliseconds(150))
@@ -216,11 +253,20 @@ struct SearchView: View {
 
     // MARK: Actions
 
+    /// Night spreads over the panel from the icon, and draws back into it.
+    private func togglePrivate() {
+        guard !reduceMotion else { return withAnimation(Motion.fade) { state.searchIsPrivate.toggle() } }
+        Reveal.run(in: panelAnchor, from: privateAnchor, cornerRadius: panelCornerRadius,
+                   glow: UIColor(red: 0.62, green: 0.55, blue: 1, alpha: 1), spreads: !isPrivate) {
+            state.searchIsPrivate.toggle()
+        }
+    }
+
     private func submit() {
         switch AddressInput(text) {
         case .url(let url): open(url)
         case .search(let query): open(settings.searchURL(for: query))
-        case nil: if canDismiss { dismiss() }
+        case nil: dismiss()
         }
     }
 
@@ -238,7 +284,7 @@ struct SearchView: View {
     }
 
     private func open(_ url: URL) {
-        if request.replacesCurrentPage, let page = store.selected?.page {
+        if request.replacesCurrentPage, store.selected?.isPrivate == isPrivate, let page = store.selected?.page {
             page.load(url)
         } else {
             store.open(url, isPrivate: isPrivate)
@@ -253,7 +299,6 @@ struct SearchView: View {
     }
 
     private func dismiss() {
-        guard canDismiss else { return }
         isFocused = false
         state.closePanel()
     }
@@ -333,7 +378,7 @@ private struct SuggestionRow: View {
             }
             if let onBrowse { Button(action: onBrowse) { pill("Browse for Me") } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
         .padding(.leading, 22)
         .padding(.trailing, 16)
     }

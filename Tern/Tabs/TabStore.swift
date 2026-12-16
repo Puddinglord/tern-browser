@@ -16,6 +16,9 @@ final class TabStore {
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let windowID: String
     @ObservationIgnored private var privateDataStore = WKWebsiteDataStore.nonPersistent()
+    @ObservationIgnored private var undoTimeout: Task<Void, Never>?
+    @ObservationIgnored private var closedSelection: UUID?
+    @ObservationIgnored private var waitingSave: Task<Void, Never>?
     private let livePageLimit = 4
 
     /// - Parameter openWindowIDs: Every window the system knows about, including those not on screen.
@@ -76,7 +79,8 @@ final class TabStore {
         if settles { settle() }
         makeLive(tab)
         trimLivePages()
-        save()
+        ExtensionStore.shared.sync(self)
+        saveSoon()
     }
 
     /// Moves a tab, the current one unless another is given, to the most recent position.
@@ -108,7 +112,14 @@ final class TabStore {
         discardRecentlyClosed()
         tabs.removeAll { ids.contains($0.id) }
         found.forEach { tearDown($0.tab) }
+        if found.contains(where: { $0.tab.isPrivate }) { resetPrivateDataIfUnused() }
         recentlyClosed = found
+        closedSelection = selectedID
+        // Closing the last card removes the stack. Its undo window must outlive that view.
+        undoTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { withAnimation { self?.discardRecentlyClosed() } }
+        }
         if let selectedID, ids.contains(selectedID) {
             self.selectedID = nil
             if let next = tabs.last { select(next) }
@@ -119,16 +130,19 @@ final class TabStore {
     func undoClose() {
         guard !recentlyClosed.isEmpty else { return }
         for (tab, index) in recentlyClosed { tabs.insert(tab, at: min(index, tabs.count)) }
+        undoTimeout?.cancel()
         recentlyClosed = []
-        if selectedID == nil, let last = tabs.last { select(last) }
+        if selectedID == nil, let next = tabs.first(where: { $0.id == closedSelection }) ?? tabs.last {
+            select(next, settles: false)
+        }
         save()
     }
 
     func discardRecentlyClosed() {
         guard !recentlyClosed.isEmpty else { return }
+        undoTimeout?.cancel()
         recentlyClosed.forEach { Snapshots.shared.remove($0.tab.id) }
         recentlyClosed = []
-        resetPrivateDataIfUnused()
     }
 
     /// Cookies and cache from private browsing last until the last private tab is gone.
@@ -167,13 +181,23 @@ final class TabStore {
 
     /// Updates the picture of the page on screen. Call it while the page is still showing.
     func captureSnapshot() async {
-        guard let tab = selected, let image = await tab.page?.snapshot() else { return }
+        guard let tab = selected, let image = await tab.page?.snapshot(), tabs.contains(where: { $0.id == tab.id }) else { return }
         Snapshots.shared.save(image, for: tab)
     }
 
     // MARK: Saving
 
+    /// Switching tabs is animated, and writing to disk in the middle of that would show.
+    private func saveSoon() {
+        waitingSave?.cancel()
+        waitingSave = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { self?.save() }
+        }
+    }
+
     func save() {
+        waitingSave?.cancel()
         ExtensionStore.shared.sync(self)
         let windowID = windowID
         let saved = (try? context.fetch(FetchDescriptor<SavedTab>(predicate: #Predicate { $0.windowID == windowID }))) ?? []
@@ -181,10 +205,11 @@ final class TabStore {
         for (position, tab) in tabs.enumerated() where !tab.isPrivate {
             guard let url = tab.url, !url.isExtensionPage else { continue }
             if let record = remaining.removeValue(forKey: tab.id) {
-                record.url = url
-                record.title = tab.title
-                record.lastActive = tab.lastActive
-                record.position = position
+                // Avoid marking an entire imported stack dirty for one page's title change.
+                if record.url != url { record.url = url }
+                if record.title != tab.title { record.title = tab.title }
+                if record.lastActive != tab.lastActive { record.lastActive = tab.lastActive }
+                if record.position != position { record.position = position }
             } else {
                 context.insert(SavedTab(id: tab.id, url: url, title: tab.title,
                                         lastActive: tab.lastActive, position: position, windowID: windowID))
@@ -199,8 +224,8 @@ final class TabStore {
         let all = (try? context.fetch(FetchDescriptor<SavedTab>(sortBy: [SortDescriptor(\.position)]))) ?? []
         // Tabs from a window that no longer exists move to this one, so closing a window never loses them.
         let orphans = all.filter { $0.windowID != windowID && !openWindowIDs.contains($0.windowID) }
+        let saved = orphans + all.filter { $0.windowID == windowID }
         orphans.forEach { $0.windowID = windowID }
-        let saved = orphans + all.filter { $0.windowID == windowID && !orphans.contains($0) }
         tabs = saved.map { record in
             let tab = Tab(id: record.id, url: record.url, title: record.title, lastActive: record.lastActive)
             tab.snapshotVersion = 1

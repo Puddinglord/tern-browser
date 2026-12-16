@@ -9,7 +9,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 1. Speed is the feature. Every transition is short, interruptible and never blocks input. If Tern feels slower than Safari anywhere, that's a bug.
 2. One hand. Every control lives in the bottom third of the screen. Nothing important requires reaching the top.
 3. Get out of the way. While reading, the only chrome is a low toolbar that slides down to the site's name on scroll.
-4. Native, not themed. The toolbar and panels are solid and tinted like the page, as in Arc Search. Liquid Glass is for small things that float: tips, messages and the strip under the cards. Custom symbols that behave like SF Symbols, SF Pro, Dynamic Type, light/dark from the system.
+4. Native, not themed. The toolbar and panels are solid and tinted like the page, as in Arc Search. Liquid Glass is for small things that float: tips, messages, the strip under the cards, and Library and Settings above Search. Custom symbols that behave like SF Symbols, SF Pro, Dynamic Type, light/dark from the system.
 5. Every gesture has a visible way in. Gestures are shortcuts, not the only path, and each one gets a button or menu equivalent.
 
 ## Screens
@@ -17,21 +17,26 @@ Timing and size values here are starting points. Tune them on a real device, sid
 ### Browsing
 - The page sits between the status bar and the toolbar. Anything a site pins to the bottom stays above the toolbar. The status bar area is one solid color, matched to whatever the page shows right below it: its header, its background, or the average of a photo at the top. It follows the page while scrolling, and the clock turns light or dark to stay readable. Cards in the stack keep the same color. Pages always start below it, even ones that ask for the whole screen. With a rail there is no bar.
 - The toolbar is a solid bar along the bottom edge. It's light or dark with the page, not the phone, and a hint of the site's own color (the strongest one in its icon) rises from the bottom. Three controls, the outer ones toward the corners, with room between them and the rounded edges of the screen:
-  - Left: the two tabs used before this one, as tiny tilted pages, with a quiet count beside them (Arc had no count, which reviewers flagged).
-  - Center: a wide "+" for a new search.
-  - Right: a round arrow that opens the page menu.
+  - Two overlapping, nearly square pages mirror the menu arrow on the right. Show recent snapshots where available and mask private pages. Only VoiceOver announces the count.
+  - The wide "+" opens a new search and stays at the exact midpoint of the window.
+  - The up arrow opens the page menu.
 - No address bar. A thin line of light runs along the top edge of the toolbar while a page loads.
 - Scrolling down slides the buttons away and leaves a low strip with the site's name, clear of the home indicator. They return on scroll up, at either end of the page, or with a tap.
 - In dark mode, light pages are darkened one element at a time. Photos, bright colors and parts that are already dark keep their design. It can be turned off everywhere or for one site.
 
 ### Search
 - A panel that rises with the keyboard over the dimmed page, tinted like the toolbar. Opens on launch when there are no tabs, and from "+". The keyboard opens automatically (setting to turn this off).
-- The field is at the top of the panel, with voice search and private tab on its right. A private search turns the panel dark and indigo at once.
+- The field is at the top of the panel, with voice search and private tab on its right. Turning on a private search spreads the dark look over the panel from its icon, behind a soft indigo edge, and turning it off draws it back in. With Reduce Motion it fades.
 - Below the empty field: Paste and Go or Paste and Search when the clipboard holds text (Arc lacked this), favorites as a row of site icons, then the last few pages visited.
 - As you type: open tabs with "Switch to Tab", favorites and history, then search suggestions with the typed part in gray so the new words stand out. "Browse for Me" sits at the end of each search where it's available.
 - The panel keeps one height, so it holds still while typing.
 - Panels open out of "+". The button widens into the panel's top row on the way up, and turns back into "+" on the way down. A drag anywhere on the panel moves it, following the finger all the way to the button. Letting go early springs it back open. With Reduce Motion it fades.
-- Results always open in a new tab. Dismiss by swiping down or tapping outside.
+- Results always open in a new tab. Dismiss by swiping down or tapping outside, with or without tabs open.
+
+### No tabs
+- Search opens by itself, under a small scene of Tern's bird crossing the sun, with Library and Settings in the top corners.
+- Putting Search away leaves the sky, the bird and the toolbar, whose outer buttons are Library and Settings. The bird grows into the middle of the screen along with the panel, and swings a little when it gets there to show that it moves.
+- The bird is a toy. Drag around it and let go to spin it, tap it for a loop, or pull it about. A slow push swings it, a flick takes it all the way around, and it always ends upright. The faster it goes, the harder its wings beat and the more the sun glows, with a light tick for every sixth of a turn. With Reduce Motion it turns under a finger and settles without spinning. VoiceOver skips it.
 
 ### Page menu (chevron)
 - The same kind of panel as search, light or dark with the page. Top to bottom: an address capsule (back, forward, site, copy, reload), four square buttons (Find on Page, Summarize, Favorite, Share), Display Options, extensions, ad blocking for this site, then Read Later and Settings side by side.
@@ -52,7 +57,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 - Long-press a card to share it, copy its link, or close it, the others, or all tabs.
 - Flick a card up to close it, with a short undo message at the bottom.
 - Bottom row: Library, "+" and Settings.
-- Empty state: drop straight into Search.
+- Closing the last tab drops straight into Search. See No tabs.
 
 ### Library
 - Three lists with one search field: Reading List, Devices (tabs open on your other devices) and Archive (grouped by day). Tap to open, swipe to delete.
@@ -93,6 +98,22 @@ Edge swipes should start only near the screen edge. Arc users complained that mi
 - All gesture-driven motion follows the finger 1:1 and finishes with velocity, never on a fixed timer.
 - With Reduce Motion on, replace zooms and slides with short crossfades.
 
+### Interaction details
+
+- `Motion.swift` defines a 160 ms fade, 180 ms press response and 210–260 ms panel springs. Drag velocity carries through release. A star springs into place on favorite and the toolbar responds to a held finger.
+- The stack can lift while its snapshot arrives. Landing finishes with the springs, so there is no timer holding the page after the gesture. Undo stays in reach for six seconds even if the last tab closes.
+- Pinch distance sets the fold angle. A quick inward flick can commit early. On release the crease darkens and the page settles into a card. The card shrinks when the first words arrive. Reduce Motion keeps the card still and fades the scene.
+- On first launch the search panel offers a Library shortcut. Private mode substitutes an explanation for history and favorites. A typed query offers the selected engine first, then matching tabs, favorites, saved reads and history.
+
+### Keeping it smooth
+
+At 120 Hz a frame has 8 ms. These rules keep the work inside it:
+- Animate by moving what's already built. Values that change on every frame (`TabDeck.position` and `lift`, `BrowserState.panelGrowth`) are read only inside small modifiers such as `DeckFade` and `PanelRise`, never in a view that has rows or cards in it.
+- Slow work waits for the motion to end: page pictures, saving, and making a web view for a tab that was put away. The search panel starts moving once the keyboard is set up, so they rise together.
+- Only cards in sight, or on the way to where the stack is heading, are built.
+- No full-window masks, hidden glass or shadows traced from pictures. Cast shadows from plain shapes.
+- Motion that runs while a page loads belongs to Core Animation, which keeps going when the app is busy.
+
 ## Haptics
 
 Use SwiftUI `.sensoryFeedback`, kept light:
@@ -100,11 +121,12 @@ Use SwiftUI `.sensoryFeedback`, kept light:
 - Closing a tab: medium impact.
 - Snapping to a detent or a card: selection.
 - Adding a favorite: success.
+- Spinning the bird: a selection tick for every sixth of a turn.
 - No haptics while scrolling pages.
 
 ## Visual style
 
-- Materials: Liquid Glass for everything that floats over content: the toolbar, search field, sheets, buttons, tips and toasts. A light tint keeps them readable over busy pages. Let the system handle light/dark.
+- Materials: Keep the toolbar and panels solid. Use Liquid Glass on floating buttons, the icon strip, tips and toasts. A light tint keeps them readable over busy pages. Let the system handle light/dark.
 - Type: SF Pro through text styles (`.body`, `.subheadline`, etc.) so Dynamic Type works. Chrome stays usable up to the largest accessibility sizes.
 - Icons: Tern's own symbol set (see `Design/README.md`), built as custom symbols so it follows text size and weight. Regular weight, at the same size across the toolbar.
 - Color: mostly neutral. One accent color for selection, the progress line and the active tab. Default to ocean blue and keep slate and the other accents available.

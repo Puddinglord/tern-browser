@@ -16,9 +16,9 @@ enum LanguageEngine {
     }
 
     /// In the order to try them.
-    static var available: [LanguageEngine] {
+    static func available(isPrivate: Bool) -> [LanguageEngine] {
         var engines: [LanguageEngine] = []
-        if isPrivateCloudAvailable { engines.append(.privateCloud) }
+        if !isPrivate && isPrivateCloudAvailable { engines.append(.privateCloud) }
         if SystemLanguageModel.default.isAvailable { engines.append(.onDevice) }
         return engines
     }
@@ -92,15 +92,15 @@ enum Summarizer {
         Use only facts from the text. Write in the language of the page, in plain, short sentences.
         """
 
-    static var isAvailable: Bool { !LanguageEngine.available.isEmpty }
+    static func isAvailable(isPrivate: Bool) -> Bool { !LanguageEngine.available(isPrivate: isPrivate).isEmpty }
 
     /// - Returns: True when the page was too long to read to the end.
-    static func summarize(_ text: String, title: String, onUpdate: (Update) -> Void) async throws -> Bool {
+    static func summarize(_ text: String, title: String, isPrivate: Bool, onUpdate: (Update) -> Void) async throws -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 200 else { throw TooShort() }
 
         var lastError: (any Error)?
-        for engine in LanguageEngine.available {
+        for engine in LanguageEngine.available(isPrivate: isPrivate) {
             do {
                 return try await summarize(text, title: title, with: engine, onUpdate: onUpdate)
             } catch is CancellationError {

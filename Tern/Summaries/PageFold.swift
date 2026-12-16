@@ -15,7 +15,7 @@ final class PageFold {
     @ObservationIgnored private var movement = 0
     @ObservationIgnored private var isFollowing = false
 
-    var isShowing: Bool { image != nil }
+    var isShowing: Bool { tab != nil }
     private var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
 
     func follow(_ pinch: PageController.Pinch, on tab: Tab) {
@@ -23,44 +23,51 @@ final class PageFold {
         if !isFollowing {
             guard !pinch.isEnded else { return }
             isFollowing = true
-            Task { await begin(tab, picture: tab.page?.foldPicture) }
+            begin(tab, picture: tab.page?.foldPicture)
         }
         if pinch.isEnded {
-            isFollowing = false
-            if pinch.scale < 0.75 || pinch.scale < 0.94 && pinch.velocity < -1 { open(tab) } else { close() }
+            if pinch.commits { open(tab, speed: -pinch.velocity) } else { close() }
         } else if !reduceMotion {
-            withAnimation(.interactiveSpring(duration: 0.12)) { fold = min(max(1 - pinch.scale, 0) * 1.15, 0.72) }
+            fold = pinch.progress
         }
     }
 
-    /// Takes the picture that folds.
-    private func begin(_ tab: Tab, picture: Task<UIImage?, Never>? = nil) async {
-        guard image == nil, self.tab == nil else { return }
+    // A slow snapshot can arrive on either side of release.
+    @ObservationIgnored private var speed: CGFloat = 0
+
+    private func begin(_ tab: Tab, picture: Task<UIImage?, Never>? = nil) {
         movement += 1
         let current = movement
         self.tab = tab
-        let picture = if let picture { await picture.value } else { await tab.page?.snapshot(isFullSize: true) }
-        guard current == movement else { return }
-        image = picture ?? Snapshots.shared.cached(tab.id) ?? UIImage()
-    }
-
-    func open(_ tab: Tab) {
-        guard !isOpen else { return }
-        isOpen = true
-        PinchTip().invalidate(reason: .actionPerformed)
+        if image != nil { return }
         Task {
-            await begin(tab)
-            // The pinch may still be waiting for its picture.
-            for _ in 0..<30 where image == nil { try? await Task.sleep(for: .milliseconds(10)) }
-            guard isOpen, image != nil else { return }
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.8, bounce: 0.2)) { fold = 2 }
+            let picture = if let picture { await picture.value } else { await tab.page?.snapshot(isFullSize: true) }
+            guard current == movement else { return }
+            image = picture ?? Snapshots.shared.cached(tab.id) ?? UIImage()
         }
     }
 
+    func open(_ tab: Tab, speed: CGFloat = 0) {
+        guard !isOpen else { return }
+        self.speed = speed
+        if !isFollowing { begin(tab) }
+        isOpen = true
+        isFollowing = false
+        PinchTip().invalidate(reason: .actionPerformed)
+    }
+
+    /// Wait for the page to be on screen at its initial angle before finishing the fold.
+    func unfoldCard() {
+        guard isOpen, image != nil, fold < 2 else { return }
+        let turn = Animation.interpolatingSpring(duration: 0.56, bounce: 0.06, initialVelocity: min(max(speed, 0), 4))
+        withAnimation(reduceMotion ? Motion.fade : turn) { fold = 2 }
+    }
+
     func close() {
+        isFollowing = false
         movement += 1
         let current = movement
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: isOpen ? 0.55 : 0.3, bounce: 0)) {
+        withAnimation(reduceMotion ? Motion.fade : .spring(duration: isOpen ? 0.42 : 0.24, bounce: 0)) {
             isOpen = false
             fold = 0
         } completion: {
@@ -94,9 +101,9 @@ struct FoldedPage: View, Animatable {
         GeometryReader { proxy in
             let card = proxy.frame(in: .global)
             let down = min(max(fold, 0), 1), up = max(fold - 1, 0)
-            let scale = fold < 1 ? 1 - 0.1 * down : 0.9 + (card.width / page.width - 0.9) * up
+            let scale = max(0.08, fold < 1 ? 1 - 0.1 * down : 0.9 + (card.width / page.width - 0.9) * up)
             // Slow at first, so a small pinch only bends the page.
-            let angle = fold < 1 ? 88 * pow(down, 1.5) : 88 * (1 - up)
+            let angle = fold < 1 ? 88 * pow(down, 1.18) : 88 * (1 - up)
             let corner = min(down * 3, 1) * 16 / scale
             let half = page.height / 2
 
@@ -119,7 +126,10 @@ struct FoldedPage: View, Animatable {
                         .offset(y: half / 2)
                 }
                 side(.top)
-                    .overlay { Color.black.opacity(0.06 * Double(angle) / 88) }
+                    .overlay {
+                        LinearGradient(colors: [.clear, .black.opacity(0.21 * max(angle, 0) / 88)],
+                                       startPoint: .center, endPoint: .bottom)
+                    }
                     .clipShape(.rect(topLeadingRadius: corner, bottomLeadingRadius: 3 * min(up, 1) / scale,
                                      bottomTrailingRadius: 3 * min(up, 1) / scale, topTrailingRadius: corner, style: .continuous))
                     .shadow(color: .black.opacity(0.18 * min(up, 1)), radius: 14 / scale, y: 8 / scale)

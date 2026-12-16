@@ -5,7 +5,8 @@ import Translation
 @Observable
 final class BrowserState {
     enum Sheet: Identifiable {
-        case settings, library, voice
+        case settings, library
+        case voice(isPrivate: Bool)
         case browseForMe(String)
 
         var id: String {
@@ -38,6 +39,8 @@ final class BrowserState {
     private(set) var isPanelOpen = false
     /// Where the new tab button is, in the window.
     var newTabButton = CGRect.zero
+    /// How much of the window the search panel takes, for what shows above it.
+    var searchPanelHeight: CGFloat = 330
     /// Changes whenever a panel opens or closes, so an older animation's completion is ignored.
     @ObservationIgnored private var panelChanges = 0
     var search: Search? { if case .search(let search) = panel { search } else { nil } }
@@ -49,20 +52,36 @@ final class BrowserState {
     /// The finished summary, for copying.
     var summary: String?
 
-    static let transition = Animation.spring(duration: 0.3, bounce: 0.1)
+    static var transition: Animation { UIAccessibility.isReduceMotionEnabled ? Motion.fade : Motion.settle }
+    @ObservationIgnored var dismissSpeed: CGFloat = 0
 
-    init(store: TabStore) { deck = TabDeck(store: store) }
+    private let store: TabStore
+    var searchIsPrivate = false
+
+    init(store: TabStore) {
+        self.store = store
+        deck = TabDeck(store: store)
+    }
+
+    func undoClose() {
+        let wasEmpty = store.tabs.isEmpty
+        deck.undoClose()
+        if wasEmpty, store.selected != nil { closePanel() }
+    }
 
     // MARK: Panels
 
-    func openSearch(_ request: Search = Search()) { show(.search(request)) }
+    func openSearch(_ request: Search = Search()) {
+        searchIsPrivate = store.selected?.isPrivate == true
+        show(.search(request))
+    }
     func openMenu() { show(.menu) }
 
     private func show(_ next: Panel) {
         panelChanges += 1
         isPanelOpen = true
         if panel == nil {
-            // With no tabs there's no toolbar for it to grow from.
+            // At launch the toolbar isn't there yet for it to grow from.
             panelGrowth = newTabButton.isEmpty ? 1 : 0
             panel = next
         } else {
@@ -71,20 +90,24 @@ final class BrowserState {
         }
     }
 
-    func growPanel() {
+    func growPanel(speed: CGFloat = 0) {
         guard isPanelOpen, panelGrowth != 1 else { return }
-        withAnimation(.spring(duration: 0.42, bounce: 0.16)) { panelGrowth = 1 }
+        withAnimation(Motion.panel(velocity: speed / max(1 - panelGrowth, 0.1))) { panelGrowth = 1 }
     }
 
-    func closePanel() {
+    func closePanel(completion: (() -> Void)? = nil) {
         guard panel != nil else { return }
         isPanelOpen = false
         panelChanges += 1
         let current = panelChanges
-        withAnimation(.spring(duration: 0.36, bounce: 0)) {
+        let speed = dismissSpeed / max(panelGrowth, 0.1)
+        dismissSpeed = 0
+        withAnimation(Motion.panel(velocity: speed, closing: true)) {
             panelGrowth = 0
         } completion: {
-            if current == self.panelChanges { self.panel = nil }
+            guard current == self.panelChanges else { return }
+            self.panel = nil
+            completion?()
         }
     }
 
