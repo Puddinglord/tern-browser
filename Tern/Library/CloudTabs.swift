@@ -25,9 +25,11 @@ enum CloudTabs {
     /// Shares soon, so a burst of changes goes out once.
     static func publishSoon(from context: ModelContext) {
         waiting?.cancel()
+        // A context doesn't keep its storage open, and using one after that's gone is a crash.
+        let storage = context.container
         waiting = Task {
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { publish(from: context) }
+            if !Task.isCancelled { withExtendedLifetime(storage) { publish(from: context) } }
         }
     }
 

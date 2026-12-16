@@ -189,8 +189,10 @@ final class ExtensionStore: NSObject {
             controller.didFocusWindow(window)
             return
         }
-        let closed = window.tabs.filter { old in !tabs.contains { $0 === old } }
-        let opened = tabs.filter { new in !window.tabs.contains { $0 === new } }
+        let before = Set(window.tabs.map(ObjectIdentifier.init))
+        let after = Set(tabs.map(ObjectIdentifier.init))
+        let closed = window.tabs.filter { !after.contains(ObjectIdentifier($0)) }
+        let opened = tabs.filter { !before.contains(ObjectIdentifier($0)) }
         let previous = window.active
         window.tabs = tabs
         window.active = active

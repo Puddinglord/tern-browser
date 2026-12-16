@@ -50,7 +50,8 @@ final class Snapshots {
     /// Deletes files left behind by tabs that no longer exist.
     func removeAll(except ids: Set<UUID>) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where !ids.contains(where: { $0.uuidString == file.deletingPathExtension().lastPathComponent }) {
+        let names = Set(ids.map(\.uuidString))
+        for file in files where !names.contains(file.deletingPathExtension().lastPathComponent) {
             try? FileManager.default.removeItem(at: file)
         }
     }

@@ -357,6 +357,9 @@ extension PageController: WKNavigationDelegate {
         }
         if action.targetFrame?.isMainFrame == true {
             preferences.preferredContentMode = showsDesktopSite ? .desktop : .mobile
+            if url.isWebPage, AppSettings.shared.blocksContent(on: url.displayHost) {
+                await ContentBlocker.shared.prepare()
+            }
             ContentBlocker.shared.apply(to: webView.configuration.userContentController, host: url.displayHost)
             if #available(iOS 27.0, *) {
                 // Global Privacy Control asks sites not to sell or share personal data.
@@ -434,7 +437,7 @@ extension PageController: WKNavigationDelegate {
             lastRecordedURL = url
             store?.recordVisit(to: url, title: webView.title ?? "")
         }
-        SiteIcons.shared.update(from: webView, isPrivate: tab.isPrivate)
+        Task { await SiteIcons.shared.update(from: webView, isPrivate: tab.isPrivate) }
         Task { await updatePinchTip() }
     }
 

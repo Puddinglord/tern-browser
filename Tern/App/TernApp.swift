@@ -7,6 +7,8 @@ struct TernApp: App {
     private let container = Storage.container()
 
     init() {
+        // The first page waits for these, so start before there's a window.
+        Task { await ContentBlocker.shared.prepare() }
         try? Tips.configure()
     }
 
