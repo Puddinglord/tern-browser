@@ -48,7 +48,7 @@ Timing and size values here are starting points. Tune them on a real device, sid
 ### Summary
 - Pinching bends the page across its middle. Letting go folds it flat, then the folded page stands up as a small card with the summary below. A small pinch springs back.
 - The card sways over a moving sky while the page is read. Words arrive soft and sharpen from left to right, and the sky calms down behind them.
-- Tap the card, close, or pull down to open the page again. With Reduce Motion it fades instead.
+- Tap the card or the close button to open the page again. Scrolling never closes it, so a pull at the top only bounces. With Reduce Motion it fades instead.
 
 ### Browse for Me
 - A gray tag at the end of every search as you type. Tapping the row itself still searches the normal way. Never shown for an address, in a private search, or without Apple Intelligence.
@@ -120,7 +120,7 @@ At 120 Hz a frame has 8 ms. These rules keep the work inside it:
 - Slow work waits for the motion to end: page pictures, saving, and making a web view for a tab that was put away. The search panel starts moving once the keyboard is set up, so they rise together.
 - Only cards in sight, or on the way to where the stack is heading, are built.
 - No full-window masks, hidden glass or shadows traced from pictures. Cast shadows from plain shapes.
-- Motion that runs while a page loads belongs to Core Animation, which keeps going when the app is busy.
+- Motion that runs while a page loads or the model writes belongs to Core Animation, which keeps going when the app is busy. That includes the moving sky.
 
 ## Haptics
 

@@ -2,7 +2,7 @@ import Foundation
 import FoundationModels
 
 /// The language models Tern may use. Both are Apple's, and both are free to run.
-enum LanguageEngine {
+nonisolated enum LanguageEngine {
     /// Needs iOS 27.
     case privateCloud
     case onDevice
@@ -32,6 +32,8 @@ enum LanguageEngine {
     }
 
     /// How much text fits in one request, leaving room for instructions and the answer.
+    /// Asking the model can take several frames, so it's done away from the screen.
+    @concurrent
     func characterLimit() async throws -> Int {
         var tokens = SystemLanguageModel.default.contextSize
         if self == .privateCloud, #available(iOS 27.0, *) {

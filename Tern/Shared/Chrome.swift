@@ -275,16 +275,78 @@ struct Sky: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isBusy || reduceMotion)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            let x = Float(0.5 + 0.28 * sin(time * 0.9)), y = Float(0.42 + 0.14 * cos(time * 0.7))
-            let left = Float(0.45 + 0.18 * sin(time * 0.6)), right = Float(0.5 + 0.2 * cos(time * 0.8))
-            MeshGradient(width: 3, height: 3, points: [
-                [0, 0], [0.5, 0], [1, 0], [0, left], [x, y], [1, right], [0, 1], [0.5, 1], [1, 1],
-            ], colors: colors)
+        let colors = colors
+        MeshGradient(width: 3, height: 3, points: [
+            [0, 0], [0.5, 0], [1, 0], [0, 0.45], [0.5, 0.42], [1, 0.5], [0, 1], [0.5, 1], [1, 1],
+        ], colors: colors)
+        .overlay {
+            if isBusy, !reduceMotion {
+                SkyLights(left: UIColor(colors[3]), middle: UIColor(colors[4]), right: UIColor(colors[5])).transition(.opacity)
+            }
         }
         .overlay { Color(.systemBackground).opacity(isBusy ? 0 : 0.28) }
         .animation(.easeInOut(duration: 0.8), value: isBusy)
         .accessibilityHidden(true)
+    }
+}
+
+/// Soft lights drifting across the sky. Core Animation moves them, as the app has its hands full whenever they show:
+/// a gradient drawn again for every frame stutters while pages load and the model writes.
+private struct SkyLights: UIViewRepresentable {
+    let left: UIColor
+    let middle: UIColor
+    let right: UIColor
+
+    func makeUIView(context: Context) -> Lights { Lights() }
+    func updateUIView(_ view: Lights, context: Context) { view.show([left, right, middle]) }
+
+    final class Lights: UIView {
+        /// Where each light drifts around, how far, how long a round takes, and its size. All in parts of the view.
+        private static let paths: [(center: CGPoint, reach: CGSize, duration: Double, size: CGSize)] = [
+            (CGPoint(x: 0.08, y: 0.45), CGSize(width: 0.16, height: 0.2), 9, CGSize(width: 1.5, height: 0.9)),
+            (CGPoint(x: 0.95, y: 0.5), CGSize(width: 0.14, height: 0.22), 7.5, CGSize(width: 1.4, height: 0.85)),
+            (CGPoint(x: 0.5, y: 0.42), CGSize(width: 0.3, height: 0.16), 6.5, CGSize(width: 1.2, height: 0.7)),
+        ]
+        private let lights = paths.map { _ in CAGradientLayer() }
+        private var laidOut = CGSize.zero
+
+        init() {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            clipsToBounds = true
+            for light in lights {
+                light.type = .radial
+                (light.startPoint, light.endPoint) = (CGPoint(x: 0.5, y: 0.5), CGPoint(x: 1, y: 1))
+                layer.addSublayer(light)
+            }
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        func show(_ colors: [UIColor]) {
+            for (light, color) in zip(lights, colors) {
+                light.colors = [1, 0.72, 0.28, 0].map { color.withAlphaComponent($0).cgColor }
+            }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.width > 0, bounds.size != laidOut else { return }
+            laidOut = bounds.size
+            for (light, path) in zip(lights, Self.paths) {
+                light.bounds.size = CGSize(width: bounds.width * path.size.width, height: bounds.height * path.size.height)
+                light.position = CGPoint(x: bounds.width * path.center.x, y: bounds.height * path.center.y)
+                let reach = CGSize(width: bounds.width * path.reach.width, height: bounds.height * path.reach.height)
+                let drift = CAKeyframeAnimation(keyPath: "position")
+                drift.path = CGPath(ellipseIn: CGRect(x: light.position.x - reach.width, y: light.position.y - reach.height,
+                                                      width: reach.width * 2, height: reach.height * 2), transform: nil)
+                drift.calculationMode = .paced
+                drift.duration = path.duration
+                drift.repeatCount = .infinity
+                // Otherwise it would stand still after coming back to the app.
+                drift.isRemovedOnCompletion = false
+                light.add(drift, forKey: "drift")
+            }
+        }
     }
 }

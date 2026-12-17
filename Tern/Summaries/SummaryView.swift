@@ -43,10 +43,6 @@ struct SummaryView: View {
             .mask { fadeAtEdges }
             .scrollDisabled(!fold.isOpen)
             .scrollPosition($position)
-            .onScrollPhaseChange { old, _, context in
-                // Pulling down past the top opens the page again.
-                if old == .interacting, context.geometry.contentOffset.y < -80 { close() }
-            }
             .frame(width: layout.pageFrame.width)
             .position(x: layout.pageFrame.midX, y: layout.size.height / 2)
         }
@@ -282,6 +278,13 @@ nonisolated private struct FocusRenderer: TextRenderer {
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         var index = 0.0
         for line in layout {
+            // Whole lines are much quicker to draw than letters, and most of the text is done or still to come.
+            let end = index + Double(line.reduce(0) { $0 + $1.count })
+            if shown >= end + Self.spread || shown <= index {
+                if shown > index { context.draw(line) }
+                index = end
+                continue
+            }
             for run in line {
                 for glyph in run {
                     let focus = min(max((shown - index) / Self.spread, 0), 1)
