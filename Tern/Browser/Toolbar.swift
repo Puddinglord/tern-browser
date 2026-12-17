@@ -1,6 +1,8 @@
 import SwiftUI
 import TipKit
 
+private let barCircleDiameter: CGFloat = 38
+
 /// Open tabs on the left, a new search in the middle, the page menu on the right. Runs along the bottom edge,
 /// or stands upright in iPhone Duo's rail. With the tabs open, the outer two become Library and Settings.
 struct Toolbar: View {
@@ -11,12 +13,17 @@ struct Toolbar: View {
 
     @Environment(TabStore.self) private var store
     @Environment(BrowserState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging = false
 
     private var layout: WindowLayout { geometry.layout }
     /// The bar itself stands upright in iPhone Duo's rail. The tabs it moves still run sideways.
     private var axis: Axis { layout.rail == nil ? .horizontal : .vertical }
     private var deck: TabDeck { state.deck }
+    /// In the stack, or with no tabs at all, the outer buttons have no page to act on.
+    private var hasNoPage: Bool { deck.isOpen || store.selected == nil }
+    /// With no tabs, Library and Settings are above Search until it's put away.
+    private var isBesideStart: Bool { store.selected == nil && state.isPanelOpen }
 
     var body: some View {
         Group {
@@ -32,8 +39,8 @@ struct Toolbar: View {
     private var bar: some View {
         BarRow(layout: layout) { buttons }
             .opacity(isSmall ? 0 : 1)
-            .scaleEffect(isSmall ? 0.92 : 1)
-            .offset(y: isSmall ? 14 : 0)
+            .scaleEffect(isSmall && !reduceMotion ? 0.92 : 1)
+            .offset(y: isSmall && !reduceMotion ? 14 : 0)
             .allowsHitTesting(!isSmall)
             .accessibilityHidden(isSmall)
             .frame(height: isSmall ? layout.smallBarHeight : layout.barHeight, alignment: .top)
@@ -41,11 +48,13 @@ struct Toolbar: View {
             .background(alignment: .bottom) {
                 ChromeFill(tint: tint)
                     .overlay(alignment: .top) { Rectangle().fill(.primary.opacity(0.08)).frame(height: 0.5) }
-                    .overlay(alignment: .top) { progressLine }
                     // The bar belongs to the page, so it goes when the page becomes a card.
-                    .opacity(1 - min(deck.lift * 3, 1))
+                    .modifier(DeckFade { 1 - $0 * 3 })
+                    .opacity(store.selected == nil ? 0 : 1)
             }
             .clipped()
+            // Outside the clipping, so its glow can reach over the edge of the page.
+            .overlay(alignment: .top) { LoadingBar() }
     }
 
     private var tint: UIColor? {
@@ -74,54 +83,45 @@ struct Toolbar: View {
     @ViewBuilder
     private var buttons: some View {
         ZStack(alignment: axis == .horizontal ? .leading : .center) {
-            if deck.isOpen {
+            if isBesideStart {
+                Color.clear.frame(width: barCircleDiameter, height: barCircleDiameter)
+            } else if hasNoPage {
                 Icon.archive.image.barCircle().barButton("Library", action: { state.sheet = .library })
-                    .transition(.blurReplace)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.88).combined(with: .opacity))
             } else {
-                TabButton(showsCount: axis == .horizontal)
+                TabButton()
                     .barButton("Tabs", value: "\(store.tabs.count) open", action: { deck.toggle(layout) })
                     .accessibilityAction(named: "Previous tab used") { store.selectPrevious() }
-                    .transition(.blurReplace)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.88).combined(with: .opacity))
             }
         }
-        if axis == .horizontal { Spacer(minLength: 0) }
+        // Keep the plus centered while the outer buttons change with the deck.
+        .frame(minWidth: axis == .horizontal ? 0 : nil, maxWidth: axis == .horizontal ? .infinity : nil, alignment: .leading)
+
         Icon.newTab.image.font(.title3)
             .frame(width: axis == .horizontal ? 80 : 52, height: axis == .horizontal ? WindowLayout.barButtonHeight : 52)
             .chromeShape()
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !isSmall { state.newTabButton = $0 } }
             // A panel draws the button itself while it grows out of it.
             .opacity(state.panel == nil ? 1 : 0)
-            .barButton("New search", action: { state.openSearch() }, longPress: { state.sheet = .voice })
-            .accessibilityAction(named: "Voice search") { state.sheet = .voice }
-        if axis == .horizontal { Spacer(minLength: 0) }
+            .barButton("New search", action: { state.openSearch() }, longPress: { state.sheet = .voice(isPrivate: store.selected?.isPrivate == true) })
+            .accessibilityAction(named: "Voice search") { state.sheet = .voice(isPrivate: store.selected?.isPrivate == true) }
+            .accessibilityHidden(state.panel != nil)
+
         ZStack(alignment: axis == .horizontal ? .trailing : .center) {
-            if deck.isOpen {
+            if isBesideStart {
+                Color.clear.frame(width: barCircleDiameter, height: barCircleDiameter)
+            } else if hasNoPage {
                 Icon.settings.image.barCircle().barButton("Settings", action: { state.sheet = .settings })
-                    .transition(.blurReplace)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.88).combined(with: .opacity))
             } else {
-                Icon.menu.image.barCircle()
+                Icon.menu.image.offset(y: -1.5).barCircle()
                     .barButton("Page menu", action: { state.openMenu() }, longPress: share)
                     .accessibilityAction(named: "Share", share)
-                    .transition(.blurReplace)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.88).combined(with: .opacity))
             }
         }
-    }
-
-    /// Light running along the top of the bar while a page loads.
-    private var progressLine: some View {
-        let page = store.selected?.page
-        let progress = page?.isLoading == true ? max(page?.progress ?? 0, 0.08) : 1
-        return GeometryReader { proxy in
-            LinearGradient(colors: [.accentColor.opacity(0.15), .accentColor], startPoint: .leading, endPoint: .trailing)
-                .frame(width: proxy.size.width * progress, height: 2.5)
-                .background { Capsule().fill(.tint).frame(height: 5).blur(radius: 6).opacity(0.8) }
-        }
-        .frame(height: 2.5)
-        .opacity(page?.isLoading == true && !deck.isOpen ? 1 : 0)
-        .animation(.easeOut(duration: 0.2), value: progress)
-        .animation(.easeOut(duration: 0.3), value: page?.isLoading)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .frame(minWidth: axis == .horizontal ? 0 : nil, maxWidth: axis == .horizontal ? .infinity : nil, alignment: .trailing)
     }
 
     private func share() {
@@ -172,7 +172,7 @@ extension View {
 
     /// A round button's shape.
     func barCircle() -> some View {
-        font(.body).frame(width: 38, height: 38).chromeShape(.circle)
+        font(.body).frame(width: barCircleDiameter, height: barCircleDiameter).chromeShape(.circle)
     }
 }
 
@@ -183,6 +183,8 @@ private struct BarButton: ViewModifier {
     let action: () -> Void
     let longPress: (() -> Void)?
     @State private var longPresses = 0
+    @State private var pressing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -193,11 +195,13 @@ private struct BarButton: ViewModifier {
             .contentShape(.hoverEffect, .capsule)
             .hoverEffect(.highlight)
             .onTapGesture(perform: action)
-            .onLongPressGesture(minimumDuration: 0.35) {
+            .scaleEffect(pressing && !reduceMotion ? 0.91 : 1)
+            .animation(reduceMotion ? nil : Motion.respond, value: pressing)
+            .onLongPressGesture(minimumDuration: 0.35, perform: {
                 guard let longPress else { return action() }
                 longPresses += 1
                 longPress()
-            }
+            }, onPressingChanged: { pressing = $0 })
             .sensoryFeedback(.impact(weight: .medium), trigger: longPresses)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
@@ -207,37 +211,40 @@ private struct BarButton: ViewModifier {
     }
 }
 
-/// The two tabs used before this one, as tiny tilted pages, with the number of open tabs.
+/// Keep the same two-page silhouette even before a second tab opens.
 private struct TabButton: View {
-    let showsCount: Bool
     @Environment(TabStore.self) private var store
 
     var body: some View {
-        let recent = Array(store.tabs.filter { $0.id != store.selectedID }.suffix(2))
-        HStack(spacing: 7) {
-            if recent.isEmpty {
-                Icon.tabs.image.barCircle()
+        let recent = store.tabs.reversed().lazy.filter { $0.id != store.selectedID }.prefix(2)
+        let back = recent.dropFirst().first ?? (recent.isEmpty ? nil : store.selected)
+        ZStack {
+            page(back)
+                .rotationEffect(.degrees(-17))
+                .offset(x: -7, y: 4)
+            page(recent.first ?? store.selected)
+                .rotationEffect(.degrees(10))
+                .offset(x: 7, y: -4)
+        }
+        .frame(width: barCircleDiameter, height: barCircleDiameter)
+    }
+
+    private func page(_ tab: Tab?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 4.5)
+        return Group {
+            if let tab {
+                if tab.isPrivate {
+                    Color.indigo.overlay { Icon.privateTab.image.font(.caption2).foregroundStyle(.white) }
+                } else {
+                    TabSnapshot(tab: tab).id(tab.id)
+                }
             } else {
-                ZStack {
-                    ForEach(Array(recent.enumerated()), id: \.element.id) { index, tab in
-                        let isFront = index == recent.count - 1
-                        TabSnapshot(tab: tab)
-                            .frame(width: 27, height: 34)
-                            .clipShape(.rect(cornerRadius: 5.5))
-                            .overlay { RoundedRectangle(cornerRadius: 5.5).strokeBorder(.primary.opacity(0.12), lineWidth: 0.75) }
-                            .shadow(color: .black.opacity(0.18), radius: 2.5, y: 1)
-                            .rotationEffect(.degrees(isFront ? 9 : -17))
-                            .offset(x: isFront ? 6 : -7, y: isFront ? -1 : 3)
-                    }
-                }
-                .frame(width: 46, height: 44)
-                if showsCount {
-                    Text(store.tabs.count, format: .number)
-                        .font(.footnote.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
-                }
+                Color(.secondarySystemBackground)
             }
         }
+        .frame(width: 26, height: 28)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(.primary.opacity(0.14), lineWidth: 0.75) }
+        .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
     }
 }

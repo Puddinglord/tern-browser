@@ -3,10 +3,13 @@ import SwiftUI
 import WebKit
 
 struct SettingsView: View {
+    @Environment(TabStore.self) private var store
     @Environment(AppSettings.self) private var settings
+    @Environment(BrowserState.self) private var state
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isConfirmingClear = false
     @State private var hasCleared = false
     @State private var hasAccount = false
@@ -37,10 +40,18 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Tabs") {
+                Section {
                     Picker("Archive Unused Tabs", selection: $settings.archiveDelay) {
                         ForEach(ArchiveDelay.allCases) { Text($0.name) }
                     }
+                    NavigationLink("Import Tabs") { ImportTabsView() }
+                    let links = TabTransfer.export(store.tabs)
+                    ShareLink(item: links) { Label("Export Open Tabs", icon: .share) }
+                        .disabled(links.isEmpty)
+                } header: {
+                    Text("Tabs")
+                } footer: {
+                    Text("Exports include web links from this window. Private tabs are always excluded.")
                 }
 
                 Section {
@@ -68,20 +79,36 @@ struct SettingsView: View {
 
                 Section("Appearance") {
                     Toggle("Darken Light Pages in Dark Mode", isOn: $settings.darkensPages)
-                    Picker("Accent Color", selection: $settings.accent) {
-                        ForEach(AccentChoice.allCases) { choice in
-                            Label { Text(choice.name) } icon: { Image(systemName: "circle.fill").foregroundStyle(choice.color) }
+                    // A menu picker's own label drops the dot and keeps the old color after a change.
+                    Menu {
+                        Picker("Accent Color", selection: $settings.accent) {
+                            ForEach(AccentChoice.allCases) { choice in
+                                Label { Text(choice.name) } icon: { choice.swatch(for: colorScheme) }
+                            }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("Accent Color").foregroundStyle(Color.primary)
+                            Spacer(minLength: 8)
+                            Circle().fill(settings.accent.color).frame(width: 14, height: 14)
+                            Text(settings.accent.name)
+                            Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).padding(.leading, -4)
+                        }
+                        .foregroundStyle(settings.accent.color)
+                        .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Accent Color")
+                    .accessibilityValue(settings.accent.name)
                 }
 
                 if BrowseForMe.isAvailable {
                     Section {
                         Toggle("Browse for Me", isOn: $settings.browseForMe)
-                    } header: {
-                        Text("Experimental")
                     } footer: {
-                        Text("Reads a few top results and writes one answer with links to the sources.")
+                        Text("Reads the top results for a search and writes one answer with links. Apple Intelligence writes it on this device. Your search engine and the pages it reads get normal web requests.")
                     }
                 }
 
@@ -115,6 +142,7 @@ struct SettingsView: View {
         try? context.delete(model: ArchivedTab.self)
         try? context.save()
         SiteIcons.shared.removeAll()
+        state.forgetBrowse()
         await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
         hasCleared = true
     }

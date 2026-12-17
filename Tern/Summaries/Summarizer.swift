@@ -2,7 +2,7 @@ import Foundation
 import FoundationModels
 
 /// The language models Tern may use. Both are Apple's, and both are free to run.
-enum LanguageEngine {
+nonisolated enum LanguageEngine {
     /// Needs iOS 27.
     case privateCloud
     case onDevice
@@ -16,9 +16,9 @@ enum LanguageEngine {
     }
 
     /// In the order to try them.
-    static var available: [LanguageEngine] {
+    static func available(isPrivate: Bool) -> [LanguageEngine] {
         var engines: [LanguageEngine] = []
-        if isPrivateCloudAvailable { engines.append(.privateCloud) }
+        if !isPrivate && isPrivateCloudAvailable { engines.append(.privateCloud) }
         if SystemLanguageModel.default.isAvailable { engines.append(.onDevice) }
         return engines
     }
@@ -32,6 +32,8 @@ enum LanguageEngine {
     }
 
     /// How much text fits in one request, leaving room for instructions and the answer.
+    /// Asking the model can take several frames, so it's done away from the screen.
+    @concurrent
     func characterLimit() async throws -> Int {
         var tokens = SystemLanguageModel.default.contextSize
         if self == .privateCloud, #available(iOS 27.0, *) {
@@ -66,14 +68,14 @@ enum LanguageEngine {
 
     static func isTooLong(_ error: any Error) -> Bool { problem(error) == .tooLong }
 
-    static func message(for error: any Error) -> String {
+    static func message(for error: any Error, isPage: Bool = true) -> String {
         switch problem(error) {
         case .dailyLimit: "You've reached today's limit for summaries. Try again tomorrow."
         case .offline: "Check your connection and try again."
         case .busy: "Too many requests right now. Try again in a moment."
-        case .refused: "Apple's model won't summarize this page."
-        case .language: "This page's language isn't supported yet."
-        case .tooLong, .other: "The summary didn't work this time. Try again."
+        case .refused: isPage ? "Apple's model won't summarize this page." : "Apple's model won't answer this one."
+        case .language: isPage ? "This page's language isn't supported yet." : "This language isn't supported yet."
+        case .tooLong, .other: isPage ? "The summary didn't work this time. Try again." : "The answer didn't work this time. Try again."
         }
     }
 }
@@ -92,15 +94,15 @@ enum Summarizer {
         Use only facts from the text. Write in the language of the page, in plain, short sentences.
         """
 
-    static var isAvailable: Bool { !LanguageEngine.available.isEmpty }
+    static func isAvailable(isPrivate: Bool) -> Bool { !LanguageEngine.available(isPrivate: isPrivate).isEmpty }
 
     /// - Returns: True when the page was too long to read to the end.
-    static func summarize(_ text: String, title: String, onUpdate: (Update) -> Void) async throws -> Bool {
+    static func summarize(_ text: String, title: String, isPrivate: Bool, onUpdate: (Update) -> Void) async throws -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 200 else { throw TooShort() }
 
         var lastError: (any Error)?
-        for engine in LanguageEngine.available {
+        for engine in LanguageEngine.available(isPrivate: isPrivate) {
             do {
                 return try await summarize(text, title: title, with: engine, onUpdate: onUpdate)
             } catch is CancellationError {
@@ -153,7 +155,7 @@ enum Summarizer {
     }
 }
 
-enum TextChunker {
+nonisolated enum TextChunker {
     /// Splits text into pieces no longer than the limit, at paragraph breaks where possible.
     static func split(_ text: String, limit: Int) -> [String] {
         var chunks: [String] = []

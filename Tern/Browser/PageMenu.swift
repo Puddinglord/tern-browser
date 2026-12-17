@@ -13,8 +13,10 @@ struct PageMenu: View {
     @Query private var favorites: [Favorite]
     @Query private var reading: [ReadingItem]
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var height: CGFloat?
-    @State private var showsDisplayOptions = false
+    /// Stays the way it was left.
+    @AppStorage("showsDisplayOptions") private var showsDisplayOptions = true
     @State private var favoritesAdded = 0
 
     private var tab: Tab? { store.selected }
@@ -24,22 +26,14 @@ struct PageMenu: View {
     var body: some View {
         BottomPanel(layout: layout, tint: tab?.isPrivate == true ? .systemIndigo : SiteIcons.shared.tint(for: url?.displayHost),
                     showsGrabber: true, onDismiss: dismiss, contentScrolls: (height ?? 0) > room) {
-            ZStack {
-                if showsDisplayOptions { displayHeader.transition(.blurReplace) } else { addressBar.transition(.blurReplace) }
-            }
+            addressBar
         } content: {
             ScrollView {
-                ZStack(alignment: .top) {
-                    if showsDisplayOptions {
-                        displayOptions.transition(.blurReplace.combined(with: .offset(x: 40)))
-                    } else {
-                        main.transition(.blurReplace.combined(with: .offset(x: -40)))
-                    }
-                }
+                main
                 .padding(.horizontal, 16)
                 .padding(.bottom, layout.insets.bottom > 0 ? 2 : 16)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
-                    if height == nil { height = new } else { withAnimation(.snappy(duration: 0.25)) { height = new } }
+                    if height == nil { height = new } else { withAnimation(reduceMotion ? Motion.fade : Motion.release) { height = new } }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -57,8 +51,7 @@ struct PageMenu: View {
     private var main: some View {
         VStack(spacing: 14) {
             tiles
-            row("Display Options", icon: .textSize, leadsOn: true) { withAnimation(.snappy(duration: 0.25)) { showsDisplayOptions = true } }
-                .chromeShape(Self.rowShape)
+            displayOptions
             extensionRows
             // Not at the bottom, where a second tap on the toolbar would land on it.
             if let host = url?.displayHost, settings.blocksContent { blockingRow(host) }
@@ -69,41 +62,44 @@ struct PageMenu: View {
         }
     }
 
-    private var displayHeader: some View {
-        Button { withAnimation(.snappy(duration: 0.25)) { showsDisplayOptions = false } } label: {
-            HStack(spacing: 0) {
-                Icon.back.image.font(.body).foregroundStyle(.icon).frame(width: 44)
-                Text("Display Options").font(.body.weight(.medium)).frame(maxWidth: .infinity)
-                Color.clear.frame(width: 44, height: 1)
-            }
-            .padding(.horizontal, 6)
-            .frame(minHeight: 48)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Goes back to the page menu")
-    }
-
+    /// Opens in place, so everything stays on one panel with no way back to look for.
     private var displayOptions: some View {
-        VStack(spacing: 14) {
-            group {
-                if Summarizer.isAvailable {
-                    row("Reader", icon: .reader, action: openReader)
-                    Divider()
+        group {
+            Button { withAnimation(reduceMotion ? Motion.fade : Motion.settle) { showsDisplayOptions.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Label("Display Options", icon: .display).frame(maxWidth: .infinity, alignment: .leading)
+                    Icon.forward.image.font(.footnote).foregroundStyle(.icon)
+                        .rotationEffect(.degrees(showsDisplayOptions ? 90 : 0))
                 }
-                translateRow
-                Divider()
-                zoomRow
+                .modifier(RowLayout())
+                .contentShape(.rect)
             }
-            group {
-                desktopRow
-                if systemIsDark, settings.darkensPages, let host = url?.displayHost {
+            .buttonStyle(PressFeedback())
+            .accessibilityValue(showsDisplayOptions ? "Expanded" : "Collapsed")
+            if showsDisplayOptions {
+                VStack(spacing: 0) {
                     Divider()
-                    darkRow(host)
+                    translateRow
+                    Divider()
+                    // Reader has its own button above when there's no Summarize.
+                    if Summarizer.isAvailable(isPrivate: tab?.isPrivate == true) {
+                        row("Reader", icon: .reader, action: openReader)
+                        Divider()
+                    }
+                    zoomRow
+                    Divider()
+                    desktopRow
+                    if systemIsDark, settings.darkensPages, let host = url?.displayHost {
+                        Divider()
+                        darkRow(host)
+                    }
+                    Divider()
+                    row("Open in Another App", icon: .openElsewhere, action: openElsewhere)
                 }
+                .transition(.opacity)
             }
-            group { row("Open in Another App", icon: .openElsewhere, action: openElsewhere) }
         }
+        .clipShape(Self.rowShape)
     }
 
     private static let rowShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -114,7 +110,7 @@ struct PageMenu: View {
     private var tiles: some View {
         HStack(alignment: .top, spacing: 12) {
             tile("Find on Page", icon: .find) { [page = tab?.page] in afterDismissing { page?.find() } }
-            if Summarizer.isAvailable {
+            if Summarizer.isAvailable(isPrivate: tab?.isPrivate == true) {
                 tile("Summarize", icon: .summarize) { afterDismissing { if let tab { state.fold.open(tab) } } }
             } else {
                 tile("Reader", icon: .reader, action: openReader)
@@ -127,14 +123,21 @@ struct PageMenu: View {
     private func tile(_ title: LocalizedStringKey, icon: Icon, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 7) {
-                icon.image.font(.title2).foregroundStyle(.icon)
+                icon.image.font(.title2)
+                    .foregroundStyle(icon == .favoriteFilled ? Color.accentColor : Color.icon)
+                    .keyframeAnimator(initialValue: 1.0, trigger: icon) { [reduceMotion] view, scale in
+                        view.scaleEffect(reduceMotion ? 1 : scale)
+                    } keyframes: { _ in
+                        CubicKeyframe(1.22, duration: 0.11)
+                        SpringKeyframe(1, duration: 0.24, spring: .bouncy)
+                    }
                     .frame(maxWidth: .infinity).frame(height: 76)
                     .chromeShape(.rect(cornerRadius: 22, style: .continuous))
                 Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
@@ -149,7 +152,7 @@ struct PageMenu: View {
             .chromeShape(Self.rowShape)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
     }
 
     /// Where you are and how to move: buttons for what the edge swipes and pull to refresh do.
@@ -168,9 +171,13 @@ struct PageMenu: View {
                 dismiss()
                 store.message = String(localized: "Link copied")
             }
-            barButton("Reload", icon: .reload) { tab?.page?.reload(); dismiss() }
+            if tab?.page?.isLoading == true {
+                barButton("Stop loading", icon: .close) { tab?.page?.webView.stopLoading(); dismiss() }
+            } else {
+                barButton("Reload", icon: .reload) { tab?.page?.reload(); dismiss() }
+            }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
         .padding(.horizontal, 6)
     }
 
@@ -223,13 +230,15 @@ struct PageMenu: View {
                 .disabled(zoom == PageController.zoomLevels.last)
                 .accessibilityLabel("Zoom in")
         }
+        .frame(height: 36)
+        .chromeShape(.rect(cornerRadius: 12, style: .continuous))
         // At large text sizes the buttons go under the label.
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) { label; Spacer(minLength: 8); controls }
             VStack(alignment: .leading, spacing: 0) { label; controls }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.body)
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
         .modifier(RowLayout())
     }
 
@@ -274,7 +283,7 @@ struct PageMenu: View {
             .chromeShape(Self.rowShape)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
     }
 
     @ViewBuilder
@@ -291,16 +300,13 @@ struct PageMenu: View {
         }
     }
 
-    private func row(_ title: LocalizedStringKey, icon: Icon, leadsOn: Bool = false, action: @escaping () -> Void) -> some View {
+    private func row(_ title: LocalizedStringKey, icon: Icon, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Label(title, icon: icon).frame(maxWidth: .infinity, alignment: .leading)
-                if leadsOn { Icon.forward.image.font(.footnote).foregroundStyle(.secondary) }
-            }
+            Label(title, icon: icon).frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(RowLayout())
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback())
     }
 
     // MARK: Actions
@@ -319,11 +325,7 @@ struct PageMenu: View {
 
     /// Lets the panel get out of the way first.
     private func afterDismissing(_ action: @escaping () -> Void) {
-        dismiss()
-        Task {
-            try? await Task.sleep(for: .milliseconds(180))
-            action()
-        }
+        state.closePanel(completion: action)
     }
 
     private func editAddress() {
@@ -346,7 +348,7 @@ private struct RowLayout: ViewModifier {
         content
             .labelStyle(RowLabelStyle())
             .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-            .frame(minHeight: 52)
+            .padding(.vertical, 2)
+            .frame(minHeight: 48)
     }
 }

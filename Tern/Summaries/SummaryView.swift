@@ -20,7 +20,7 @@ struct SummaryView: View {
 
     private var fold: PageFold { state.fold }
     /// Words wait until the folded page is out of their way, and leave before it opens.
-    private var appearing: Animation { fold.isOpen ? .easeOut(duration: 0.35).delay(0.4) : .easeOut(duration: 0.12) }
+    private var appearing: Animation { reduceMotion ? Motion.fade : fold.isOpen ? .easeOut(duration: 0.24).delay(0.23) : .easeOut(duration: 0.1) }
     private var isBusy: Bool { status != nil && errorMessage == nil }
     private var isWaiting: Bool { isBusy && text.isEmpty }
 
@@ -43,10 +43,6 @@ struct SummaryView: View {
             .mask { fadeAtEdges }
             .scrollDisabled(!fold.isOpen)
             .scrollPosition($position)
-            .onScrollPhaseChange { old, _, context in
-                // Pulling down past the top opens the page again.
-                if old == .interacting, context.geometry.contentOffset.y < -80 { close() }
-            }
             .frame(width: layout.pageFrame.width)
             .position(x: layout.pageFrame.midX, y: layout.size.height / 2)
         }
@@ -55,12 +51,13 @@ struct SummaryView: View {
         .task(id: "\(fold.isOpen)\(attempt)") { if fold.isOpen { await run() } }
         .onChange(of: fold.isOpen, initial: true) { _, isOpen in
             guard isOpen else { return }
+            fold.unfoldCard()
             isFocused = true
             opened = .now
         }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: fold.fold > 0.3) { !$0 && $1 }
         .sensoryFeedback(.impact(weight: .medium), trigger: fold.isOpen)
-        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: text.count { $0 == "\n" })
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: isBusy) { $0 && !$1 && errorMessage == nil }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, close)
     }
@@ -95,14 +92,14 @@ struct SummaryView: View {
 
     private var card: some View {
         let page = layout.pageFrame
-        let width = min(page.width * (isWaiting ? 0.52 : 0.6), isWaiting ? 260 : 300)
+        let width = min(page.width * (isWaiting || reduceMotion ? 0.54 : 0.44), 260)
         // Sways by the clock. An animation that repeats forever would keep closed panels from ever leaving the screen.
-        return TimelineView(.animation(paused: !isWaiting || !fold.isOpen || reduceMotion)) { context in
+        return TimelineView(.animation(minimumInterval: 1 / 30, paused: !isWaiting || !fold.isOpen || reduceMotion)) { context in
             FoldedPage(image: image, page: page, fold: reduceMotion ? 2 : fold.fold,
                        lean: isWaiting && !reduceMotion ? -2.2 * sin(max(context.date.timeIntervalSince(opened), 0) * 2) : 0)
         }
             .frame(width: width, height: width * page.height / 2 / page.width)
-            .animation(.spring(duration: 0.6, bounce: 0.15), value: isWaiting)
+            .animation(reduceMotion ? Motion.fade : Motion.settle, value: isWaiting)
             .contentShape(.rect)
             .onTapGesture(perform: close)
             .accessibilityElement()
@@ -120,7 +117,11 @@ struct SummaryView: View {
             }
             .transition(.blurReplace)
         } else if isWaiting {
-            Text(status ?? "").foregroundStyle(.secondary).contentTransition(.opacity).transition(.blurReplace)
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text(status ?? "").foregroundStyle(.secondary).contentTransition(.opacity)
+            }
+            .transition(.opacity)
         } else {
             VStack(alignment: .leading, spacing: 18) {
                 SummaryText(text: text, isWriting: isBusy)
@@ -138,7 +139,7 @@ struct SummaryView: View {
     }
 
     private func close() {
-        withAnimation(.snappy(duration: 0.3)) { position.scrollTo(edge: .top) }
+        withAnimation(reduceMotion ? nil : Motion.release) { position.scrollTo(edge: .top) }
         state.fold.close()
     }
 
@@ -148,7 +149,7 @@ struct SummaryView: View {
             return fail("Tern couldn't read this page.")
         }
         do {
-            let isPartial = try await Summarizer.summarize(article.summaryText, title: article.title) { update in
+            let isPartial = try await Summarizer.summarize(article.summaryText, title: article.title, isPrivate: tab.isPrivate) { update in
                 switch update {
                 case .reading(let part, let total): status = "Reading part \(part) of \(total)"
                 case .text(let content):
@@ -253,7 +254,7 @@ private struct WrittenLine: View {
         Group {
             if !reduceMotion, isWriting || hasStarted {
                 let shown = hasStarted ? Double(text.characters.count) + FocusRenderer.spread : 0
-                Text(text).animation(.easeOut(duration: 0.7)) { $0.textRenderer(FocusRenderer(shown: shown)) }
+                Text(text).animation(.easeOut(duration: 0.4)) { $0.textRenderer(FocusRenderer(shown: shown)) }
             } else {
                 Text(text).textSelection(.enabled)
             }
@@ -277,6 +278,13 @@ nonisolated private struct FocusRenderer: TextRenderer {
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         var index = 0.0
         for line in layout {
+            // Whole lines are much quicker to draw than letters, and most of the text is done or still to come.
+            let end = index + Double(line.reduce(0) { $0 + $1.count })
+            if shown >= end + Self.spread || shown <= index {
+                if shown > index { context.draw(line) }
+                index = end
+                continue
+            }
             for run in line {
                 for glyph in run {
                     let focus = min(max((shown - index) / Self.spread, 0), 1)

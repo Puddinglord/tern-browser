@@ -1,10 +1,7 @@
 """Logo, empty-screen art and app icon, all from the drawing in mark.py."""
 import geometry
 import mark
-from geometry import bounds, d, stroke
-
-SLATE, SKY = "#4A6583", "#8FB0D0"     # the accent, light and dark
-INK, SNOW = "#14202C", "#F4F8FB"      # the cap, and the bird on dark
+from geometry import bounds, d, dot, place, stroke, xf
 
 
 def svg(w, h, body):
@@ -15,42 +12,42 @@ def path(paths, fill, extra=""):
     return f'  <path fill="{fill}"{extra} d="{d(paths, 2)}"/>'
 
 
-def fitted(w, h, size, parts, dx=0, dy=0):
-    """Pieces of the bird placed so the whole bird is `size` wide and centered on a w by h canvas."""
-    box = bounds([mark.banked(q) for q in (mark.bird(), mark.cap())])
-    s = size / (box[2] - box[0])
-    x, y = w / 2 - s * (box[0] + box[2]) / 2 + dx, h / 2 - s * (box[1] + box[3]) / 2 + dy
-    return [mark.banked(q, s, x, y) for q in parts]
+def fitted(w, h, size, dx=0, dy=0):
+    parts = [mark.body(), mark.wing(), mark.far_wing()]
+    x0, y0, x1, y1 = bounds(parts)
+    s = size / (x1 - x0)
+    transform = place((w - s * (x0 + x1)) / 2 + dx, (h - s * (y0 + y1)) / 2 + dy, sx=s)
+    return [xf(q, transform) for q in parts]
 
 
-def logo(bird, cap):
-    b, c = fitted(240, 240, 208, (mark.bird(), mark.cap()))
-    return svg(240, 240, path([b], bird) + "\n" + path([c], cap))
+def colors(dark):
+    """Body, high wing and far wing."""
+    return ("#FCFEFF", "#6DDDEC", "#70A1FF") if dark else ("#122D65", "#137CC7", "#24AABE")
 
 
-def empty_flight(bird, cap, line, water):
-    """A tern dips to touch the water and climbs away, the way terns fish."""
-    w, h, sea = 320, 208, 168
-    b, c = fitted(w, h, 108, (mark.bird(), mark.cap()), 84, -38)
-    dive = [((34, 44), (58, 74), (78, sea - 8), (126, sea - 8)), ((126, sea - 8), (170, sea - 8), (192, 136), (207, 114))]
-    blades = [(26, 104, sea + 1, 3), (150, 292, sea + 1, 3), (84, 170, sea + 14, 2.6), (112, 146, sea + 26, 2.2)]
-    ripples = [stroke([*_flat(x0, x1, y)], t, start=0.3, end=0.3, run=(x1 - x0) * 0.5) for x0, x1, y, t in blades]
-    return svg(w, h, "\n".join([path([stroke(dive, 3, start=0.25, end=0.6, run=150, pieces=6)], *line),
-                                path(ripples, *water), path([b], bird), path([c], cap)]))
+def logo(dark):
+    body, wing, far = fitted(240, 240, 214, -4)
+    c = colors(dark)
+    return svg(240, 240, "\n".join([path([far], c[2]), path([wing], c[1]), path([body], c[0])]))
 
 
-def _flat(x0, x1, y):
-    return geometry.line((x0, y), (x1, y))
+def flight(dark):
+    """The bird over a low sun, in parts that share one canvas so the app can move each by itself."""
+    body, wing, far = fitted(320, 208, 162, -4, -20)
+    c = colors(dark)
+    sea = []
+    for x, y, width in [(82, 155, 152), (148, 166, 102), (111, 177, 84), (148, 188, 26)]:
+        wave = geometry.line((x, y), (x + width, y))
+        sea.append(path([stroke(wave, 4, start=0.15, end=0.15, run=width / 2)], c[1], ' fill-opacity="0.55"'))
+    return {"Sun": path([dot((191, 81), 58)], "#FFAA79" if dark else "#FFBB77"), "Sea": "\n".join(sea),
+            "FarWing": path([far], c[2]), "Wing": path([wing], c[1]), "Body": path([body], c[0])}
 
 
 def images():
-    """name: (light, dark)"""
-    faint = lambda color, alpha: (color, f' fill-opacity="{alpha}"')
-    return {
-        "TernLogo": (logo(SLATE, INK), logo(SNOW, SKY)),
-        "EmptyFlight": (empty_flight(SLATE, INK, faint(SLATE, 0.4), faint(SLATE, 0.28)),
-                        empty_flight(SNOW, SKY, faint(SKY, 0.55), faint(SKY, 0.35))),
-    }
+    light, dark = flight(False), flight(True)
+    scene = lambda parts: svg(320, 208, "\n".join(parts.values()))
+    return {"TernLogo": (logo(False), logo(True)), "EmptyFlight": (scene(light), scene(dark)),
+            **{f"Flight{name}": (svg(320, 208, light[name]), svg(320, 208, dark[name])) for name in light}}
 
 
 def p3(hex_, alpha=1):
@@ -76,18 +73,33 @@ def layer(name, light, dark, tinted, shadow, translucency=None):
 
 
 def app_icon():
-    """Three sheets of glass over a sky: the wings at the back, the body across it, the cap on top."""
-    cap, body, wing = fitted(1024, 1024, 730, (mark.cap(), mark.body(), mark.wing()), -10, 10)
+    body, wing, far = fitted(1024, 1024, 795, 12, 14)
     document = {
         "fill-specializations": [
-            {"value": sky("#A9C6E0", "#4A6A8B")},
-            {"appearance": "dark", "value": sky("#2B3D50", "#0F171F")},
+            {"value": sky("#147DE3", "#14268C")},
+            {"appearance": "dark", "value": sky("#153768", "#070D2B")},
         ],
         "groups": [
-            layer("Cap", {"solid": p3(INK)}, {"solid": p3("#6E97BF")}, 0.5, 0.25),
-            layer("Body", {"solid": p3("#FFFFFF")}, {"solid": p3("#EEF4FA")}, 1, 0.45),
-            layer("Wing", sky("#FFFFFF", "#D3E2F0"), sky("#E6EFF8", "#B4C8DC"), 0.92, 0.45, 0.25),
+            layer("Body", sky("#FFFFFF", "#ECFAFF"), sky("#FFFFFF", "#CFEAFF"), 1, 0.34),
+            layer("Wing", sky("#B4FCFF", "#29C7F5"), sky("#88F3FF", "#269FEC"), 0.84, 0.22),
+            layer("Far", sky("#319FFF", "#8EEDFF"), sky("#306FEE", "#64DCEC"), 0.68, 0.22),
         ],
         "supported-platforms": {"squares": ["iOS"]},
     }
-    return document, {f"{n}.svg": svg(1024, 1024, path([p], "#FFFFFF")) for n, p in (("cap", cap), ("body", body), ("wing", wing))}
+    return document, {f"{n}.svg": svg(1024, 1024, path([p], "#FFFFFF"))
+                      for n, p in (("body", body), ("wing", wing), ("far", far))}
+
+
+def web_logo():
+    """Independently addressable wings for the website and future motion work."""
+    body, wing, far = fitted(240, 240, 234)
+    layers = [path([p], color, f' id="{name}"') for p, name, color in [
+        (far, "far-wing", "#19B3C9"), (wing, "wing", "#116DDD"), (body, "body", "#0B2446")]]
+    flight = """  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #wing, #far-wing { transform-origin: 60% 46%; animation: soar 1s ease-in-out; }
+      #far-wing { animation-delay: 80ms; }
+      @keyframes soar { 36% { transform: rotate(-12deg) scaleY(.72); } }
+    }
+  </style>"""
+    return svg(240, 240, "\n".join([flight, *layers]))

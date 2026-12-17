@@ -15,28 +15,35 @@ final class ContentBlocker {
     private(set) var isReady = false
     @ObservationIgnored private var lists: [WKContentRuleList] = []
 
+    // A restored tab can start navigating before the first window finishes appearing.
+    // All windows and navigations share one compilation.
+    @ObservationIgnored private lazy var preparation = Task { await compile() }
+
     func prepare() async {
-        guard !isReady, let store = WKContentRuleListStore.default() else { return }
-        var compiled: [WKContentRuleList] = []
-        for name in Self.names {
-            let identifier = "\(name)-\(Self.version)"
-            if let list = try? await store.contentRuleList(forIdentifier: identifier) {
-                compiled.append(list)
-                continue
-            }
-            guard let file = Bundle.main.url(forResource: name, withExtension: "json"),
-                  let rules = await Self.read(file) else { continue }
-            do {
-                if let list = try await store.compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: rules) {
-                    compiled.append(list)
-                }
-            } catch {
-                print("Blocking list \(name) did not compile: \(error)")
-            }
-        }
-        lists = compiled
+        if !isReady { await preparation.value }
+    }
+
+    private func compile() async {
+        guard let store = WKContentRuleListStore.default() else { return }
+        // Side by side, since the first page waits for all of them.
+        let loading = Self.names.map { name in Task { await Self.list(name, from: store) } }
+        var ready: [WKContentRuleList] = []
+        for list in loading { if let list = await list.value { ready.append(list) } }
+        lists = ready
         isReady = true
-        await removeOldLists(from: store)
+        Task { await removeOldLists(from: store) }
+    }
+
+    private static func list(_ name: String, from store: WKContentRuleListStore) async -> WKContentRuleList? {
+        let identifier = "\(name)-\(version)"
+        if let list = try? await store.contentRuleList(forIdentifier: identifier) { return list }
+        guard let file = Bundle.main.url(forResource: name, withExtension: "json"), let rules = await read(file) else { return nil }
+        do {
+            return try await store.compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: rules)
+        } catch {
+            print("Blocking list \(name) did not compile: \(error)")
+            return nil
+        }
     }
 
     func apply(to controller: WKUserContentController, host: String?) {
@@ -47,7 +54,8 @@ final class ContentBlocker {
     }
 
     private func removeOldLists(from store: WKContentRuleListStore) async {
-        for identifier in await store.availableIdentifiers() ?? [] where !identifier.hasSuffix(Self.version) {
+        for identifier in await store.availableIdentifiers() ?? []
+        where Self.names.contains(where: { identifier.hasPrefix($0 + "-") }) && !identifier.hasSuffix(Self.version) {
             try? await store.removeContentRuleList(forIdentifier: identifier)
         }
     }

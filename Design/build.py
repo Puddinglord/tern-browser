@@ -153,6 +153,7 @@ if __name__ == "__main__":
     names = build_symbols()
     build_images()
     build_app_icon()
+    write(ROOT / "docs/tern.svg", brand.web_logo())
     print(f"Wrote {len(names)} symbols, the brand art and the app icon.")
     if "--preview" in sys.argv:
         preview(names)

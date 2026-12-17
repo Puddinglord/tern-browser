@@ -29,6 +29,7 @@ Never edit `Tern.xcodeproj` or `Tern/App/Info.plist` by hand: both are generated
 - Code is main-actor isolated by default. Mark work that should leave it `@concurrent`, and plain data `nonisolated`.
 - Dynamic colors need `UIColor { @Sendable traits in`. SwiftUI resolves them off the main thread, and without it the app crashes now and then.
 - `@Observable` models, no view models. `TabStore` owns a window's tabs, `TabDeck` the tab motion, `PageController` one live web view.
+- Read per-frame values (`deck.position`, `deck.lift`, `panelGrowth`) only in small animatable modifiers, never in a view that builds content. See "Keeping it smooth" in `DESIGN.md`.
 - Layout comes from `WindowLayout` (window size, safe areas, rail, fold). No device checks.
 - The toolbar, search and page menu share `Chrome.swift`: `ChromeFill`, `chromeShape` and `BottomPanel`. Glass is only for small floating things, through `readableGlass`. Icons go through the `Icon` enum.
 - Only four web views stay alive. Anything that needs a page must handle `tab.page == nil`.

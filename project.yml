@@ -35,6 +35,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
         LSRequiresIPhoneOS: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
@@ -72,11 +73,23 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dakotahcote.tern.tests
         GENERATE_INFOPLIST_FILE: YES
+  TernUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [TernUITests]
+    dependencies:
+      - target: Tern
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dakotahcote.tern.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Tern
 schemes:
   Tern:
     build:
       targets:
         Tern: all
         TernTests: [test]
+        TernUITests: [test]
     test:
-      targets: [TernTests]
+      targets: [TernTests, TernUITests]

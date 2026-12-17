@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.66275,0.77647,0.87843,1.00000",
-          "srgb:0.29020,0.41569,0.54510,1.00000"
+          "srgb:0.07843,0.49020,0.89020,1.00000",
+          "srgb:0.07843,0.14902,0.54902,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.16863,0.23922,0.31373,1.00000",
-          "srgb:0.05882,0.09020,0.12157,1.00000"
+          "srgb:0.08235,0.21569,0.40784,1.00000",
+          "srgb:0.02745,0.05098,0.16863,1.00000"
         ],
         "orientation": {
           "start": {
@@ -40,43 +40,6 @@
   ],
   "groups": [
     {
-      "name": "Cap",
-      "layers": [
-        {
-          "name": "Cap",
-          "image-name": "cap.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.07843,0.12549,0.17255,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.43137,0.59216,0.74902,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:0.50000,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.25
-      },
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
       "name": "Body",
       "layers": [
         {
@@ -86,13 +49,39 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.92549,0.98039,1.00000,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.93333,0.95686,0.98039,1.00000"
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.81176,0.91765,1.00000,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
               }
             },
             {
@@ -106,7 +95,7 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.45
+        "opacity": 0.34
       },
       "translucency": {
         "enabled": false,
@@ -124,8 +113,8 @@
             {
               "value": {
                 "linear-gradient": [
-                  "srgb:1.00000,1.00000,1.00000,1.00000",
-                  "srgb:0.82745,0.88627,0.94118,1.00000"
+                  "srgb:0.70588,0.98824,1.00000,1.00000",
+                  "srgb:0.16078,0.78039,0.96078,1.00000"
                 ],
                 "orientation": {
                   "start": {
@@ -143,8 +132,8 @@
               "appearance": "dark",
               "value": {
                 "linear-gradient": [
-                  "srgb:0.90196,0.93725,0.97255,1.00000",
-                  "srgb:0.70588,0.78431,0.86275,1.00000"
+                  "srgb:0.53333,0.95294,1.00000,1.00000",
+                  "srgb:0.14902,0.62353,0.92549,1.00000"
                 ],
                 "orientation": {
                   "start": {
@@ -161,7 +150,7 @@
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-gray:0.92000,1.00000"
+                "solid": "extended-gray:0.84000,1.00000"
               }
             }
           ]
@@ -169,11 +158,74 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.45
+        "opacity": 0.22
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.25
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Far",
+      "layers": [
+        {
+          "name": "Far",
+          "image-name": "far.svg",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.19216,0.62353,1.00000,1.00000",
+                  "srgb:0.55686,0.92941,1.00000,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.18824,0.43529,0.93333,1.00000",
+                  "srgb:0.39216,0.86275,0.92549,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.68000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.22
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],

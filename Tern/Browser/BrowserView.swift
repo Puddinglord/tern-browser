@@ -30,22 +30,22 @@ struct BrowserView: View {
                 TabStack(geometry: geometry).transition(.opacity)
             }
             livePage
+            startSky
 
             if let image = state.fold.image, let tab = state.fold.tab {
                 SummaryView(layout: layout, image: image, tab: tab)
             }
-            if store.selected != nil {
-                controls.frame(width: layout.size.width, height: layout.size.height, alignment: barAlignment)
-            }
+            controls.frame(width: layout.size.width, height: layout.size.height, alignment: barAlignment)
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .clipped()
-        .statusBarText(on: deck.isActive || state.fold.isShowing ? nil : statusBarColor)
+        .statusBarText(on: deck.isActive || store.selected == nil || state.isBrowsing || state.fold.isShowing ? nil : statusBarColor)
         .sensoryFeedback(.impact(weight: .light), trigger: cycles + deck.steps)
         .sensoryFeedback(.impact(weight: .medium), trigger: store.recentlyClosed.count) { $1 > $0 }
         .sensoryFeedback(.selection, trigger: deck.focusedIndex) { _, _ in deck.isOpen }
         .onChange(of: store.selectedID) { _, id in
             if state.fold.isShowing { state.fold.reset() }
+            if id == nil { deck.dismiss() }
             coveredTab = id
             Task {
                 try? await Task.sleep(for: .milliseconds(120))
@@ -53,7 +53,12 @@ struct BrowserView: View {
             }
         }
         .onChange(of: state.search != nil) { _, isSearching in
-            if isSearching { Task { await store.captureSnapshot() } }
+            guard isSearching, let id = store.selectedID else { return }
+            Task {
+                // Taking a picture of the page holds up the app, so let the panel open first.
+                try? await Task.sleep(for: .milliseconds(450))
+                if store.selectedID == id { await store.captureSnapshot() }
+            }
         }
         .onChange(of: page?.pinch) { _, pinch in
             if let pinch, let tab = store.selected, !deck.isActive { state.fold.follow(pinch, on: tab) }
@@ -64,13 +69,21 @@ struct BrowserView: View {
     // MARK: Pages
 
     private var livePage: some View {
-        let distance = deck.isActive && !deck.fades ? CGFloat(store.selectedIndex ?? 0) - deck.position : 0
-        return currentPage
-            .modifier(LiftedPage(geometry: geometry, distance: distance, lift: deck.fades ? 0 : deck.lift))
+        currentPage
+            .modifier(LiftedPage(geometry: geometry))
             .fadesBesideRail(layout, isOn: deck.isActive)
             .animation(nil) { $0.opacity(deck.hidesPage ? 0 : 1) }
             .allowsHitTesting(!deck.isActive)
-            .accessibilityHidden(deck.isOpen || hasPanel || state.fold.isOpen)
+            .accessibilityHidden(store.selected == nil || deck.isOpen || hasPanel || state.fold.isOpen)
+    }
+
+    /// Behind the bird while no tabs are open. Fades off a page that's just been opened.
+    private var startSky: some View {
+        ZStack {
+            if store.selected == nil { Sky().transition(.opacity) }
+        }
+        .allowsHitTesting(false)
+        .animation(Motion.fade, value: store.selected == nil)
     }
 
     private var currentPage: some View {
@@ -165,9 +178,9 @@ struct BrowserView: View {
             }
 
             Group {
-                if !store.recentlyClosed.isEmpty, deck.isOpen {
+                if !store.recentlyClosed.isEmpty, !hasPanel, !state.fold.isShowing, store.message == nil {
                     UndoToast().transition(.opacity)
-                } else if !hasPanel, !deck.isActive, !isToolbarSmall, !state.fold.isShowing, state.sheet == nil, store.message == nil {
+                } else if store.selected != nil, !hasPanel, !deck.isActive, !isToolbarSmall, !state.fold.isShowing, state.sheet == nil, store.message == nil {
                     TipCard()
                 }
             }
@@ -178,8 +191,8 @@ struct BrowserView: View {
         .allowsHitTesting(!hasPanel)
         .accessibilityHidden(hasPanel)
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: isToolbarSmall)
-        .animation(.snappy(duration: 0.25), value: deck.isOpen)
-        .animation(.snappy(duration: 0.3), value: state.fold.isOpen)
+        .animation(reduceMotion ? Motion.fade : Motion.release, value: deck.isOpen)
+        .animation(reduceMotion ? Motion.fade : Motion.settle, value: state.fold.isOpen)
     }
 
     @ViewBuilder
@@ -204,7 +217,7 @@ struct BrowserView: View {
     private var stackControls: some View {
         if isStripVisible {
             // Comes and goes with the cards, so it never sits on top of a page.
-            TabStrip(length: min(layout.pageFrame.width - 32, 520)).opacity(min(max(deck.lift * 2 - 1, 0), 1))
+            TabStrip(length: min(layout.pageFrame.width - 32, 520)).modifier(DeckFade { $0 * 2 - 1 })
         }
     }
 

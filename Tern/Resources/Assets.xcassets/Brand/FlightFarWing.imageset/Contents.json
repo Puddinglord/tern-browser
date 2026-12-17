@@ -1,0 +1,25 @@
+{
+  "images": [
+    {
+      "filename": "FlightFarWing.svg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "FlightFarWing-dark.svg",
+      "idiom": "universal"
+    }
+  ],
+  "properties": {
+    "preserves-vector-representation": true
+  },
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

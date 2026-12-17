@@ -19,8 +19,8 @@ struct Suggestion: Identifiable, Equatable {
 }
 
 enum Suggestions {
-    /// Matches from this device, best first: open tabs, then favorites, then history.
-    static func local(for text: String, store: TabStore) -> [Suggestion] {
+    /// Matches from this device, with open tabs and saved pages above history.
+    static func local(for text: String, store: TabStore, isPrivate: Bool = false) -> [Suggestion] {
         let text = text.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return [] }
 
@@ -29,13 +29,22 @@ enum Suggestions {
         }
 
         var results: [Suggestion] = store.tabs.reversed()
-            .filter { $0.id != store.selectedID && matches($0.title, $0.url?.absoluteString ?? "") }
+            .filter { $0.isPrivate == isPrivate && $0.id != store.selectedID && matches($0.title, $0.url?.absoluteString ?? "") }
             .prefix(2)
             .map { Suggestion(title: $0.displayTitle, detail: "Switch to tab", icon: .tabs, url: $0.url, action: .switchTo($0.id)) }
+
+        if isPrivate { return results }
 
         let favorites = (try? store.context.fetch(FetchDescriptor<Favorite>(sortBy: [SortDescriptor(\.position)]))) ?? []
         results += favorites.filter { matches($0.title, $0.url.absoluteString) }.prefix(3)
             .map { Suggestion(title: $0.title, detail: $0.url.displayHost, icon: .favorite, url: $0.url, action: .open($0.url)) }
+
+        let reading = (try? store.context.fetch(FetchDescriptor<ReadingItem>(
+            sortBy: [SortDescriptor(\.addedAt, order: .reverse)]))) ?? []
+        results += reading.lazy.filter { matches($0.title, $0.url.absoluteString) }.prefix(2).map {
+            Suggestion(title: $0.title.isEmpty ? $0.url.displayHost : $0.title, detail: "Reading List · " + $0.url.displayHost,
+                       icon: .readLater, url: $0.url, action: .open($0.url))
+        }
 
         var descriptor = FetchDescriptor<HistoryItem>(
             predicate: #Predicate { $0.title.localizedStandardContains(text) || $0.address.localizedStandardContains(text) },
@@ -60,7 +69,13 @@ enum Suggestions {
             .compactMap { item in URL(string: item.address).map { (item, $0) } }
             .filter { $0.1 != store.selected?.url }
             .prefix(6)
-            .map { Suggestion(title: $0.title.isEmpty ? $1.displayHost : $0.title, detail: $1.displayHost, icon: .history, url: $1, action: .open($1)) }
+            .map { item, url in
+                if let tab = store.tabs.last(where: { !$0.isPrivate && $0.url == url }) {
+                    return Suggestion(title: tab.displayTitle, icon: .tabs, url: url, action: .switchTo(tab.id))
+                }
+                return Suggestion(title: item.title.isEmpty ? url.displayHost : item.title,
+                                  detail: url.displayHost, icon: .history, url: url, action: .open(url))
+            }
     }
 
     /// Ephemeral, so what people type is never cached on disk.

@@ -26,6 +26,9 @@ final class PageController: NSObject {
         var scale: CGFloat
         var velocity: CGFloat
         var isEnded: Bool
+
+        var commits: Bool { scale < 0.75 || (scale < 0.94 && velocity < -1) }
+        var progress: CGFloat { min(max((1 - scale) * 1.45, 0), 0.76) }
     }
     private(set) var pinch: Pinch?
 
@@ -178,7 +181,10 @@ final class PageController: NSObject {
         configuration.snapshotWidth = NSNumber(value: webView.bounds.width * (isFullSize ? 1 : 0.6))
         configuration.afterScreenUpdates = false
         guard let image = try? await webView.takeSnapshot(configuration: configuration) else { return nil }
-        return addStatusBar(to: image)
+        let height = statusBarHeight * image.size.width / webView.bounds.width
+        guard height > 0 else { return image }
+        let color = (tab.topColor ?? pageColor ?? .systemBackground).resolvedColor(with: webView.traitCollection)
+        return await Self.addStatusBar(to: image, height: height, color: color)
     }
 
     // MARK: Status bar color
@@ -201,7 +207,8 @@ final class PageController: NSObject {
             while self?.needsTopColor == true {
                 self?.needsTopColor = false
                 await self?.readTopColor()
-                try? await Task.sleep(for: .milliseconds(80))
+                // Each look holds up scrolling a little, and the color takes this long to blend anyway.
+                try? await Task.sleep(for: .milliseconds(160))
             }
             self?.topColorTask = nil
         }
@@ -230,15 +237,15 @@ final class PageController: NSObject {
     private var statusBarHeight: CGFloat { webView.frame.minY }
 
     /// Adds the status bar's color above a saved picture, so cards look like the window did.
-    private func addStatusBar(to image: UIImage) -> UIImage {
-        let height = statusBarHeight * image.size.width / webView.bounds.width
-        guard height > 0 else { return image }
+    /// Drawing the whole picture again takes several frames, and this runs while the tabs open.
+    @concurrent
+    nonisolated private static func addStatusBar(to image: UIImage, height: CGFloat, color: UIColor) async -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
         format.opaque = true
         let size = CGSize(width: image.size.width, height: image.size.height + height)
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            (tab.topColor ?? pageColor ?? .systemBackground).setFill()
+            color.setFill()
             context.fill(CGRect(origin: .zero, size: size))
             image.draw(at: CGPoint(x: 0, y: height))
         }
@@ -309,7 +316,7 @@ final class PageController: NSObject {
         switch recognizer.state {
         case .began:
             // Pinching in on a zoomed page zooms out, so only follow it at the smallest size.
-            canFold = Summarizer.isAvailable && loadError == nil && scrollView.zoomScale <= scrollView.minimumZoomScale + 0.01
+            canFold = Summarizer.isAvailable(isPrivate: tab.isPrivate) && loadError == nil && scrollView.zoomScale <= scrollView.minimumZoomScale + 0.01
             pinch = nil
             guard canFold else { return }
             // The page folds instead of shrinking past its smallest size.
@@ -317,12 +324,13 @@ final class PageController: NSObject {
             foldPicture = Task { await snapshot(isFullSize: true) }
         case .changed where canFold:
             if pinch == nil {
-                if recognizer.scale > 1.03 { canFold = false }
+                if recognizer.scale > 1.03 { canFold = false; scrollView.bouncesZoom = true }
                 guard recognizer.scale < 0.97 else { return }
             }
             pinch = Pinch(scale: recognizer.scale, velocity: recognizer.velocity, isEnded: false)
         case .ended, .cancelled, .failed:
             scrollView.bouncesZoom = true
+            foldPicture = nil
             guard let last = pinch, !last.isEnded else { return }
             let isCancelled = recognizer.state != .ended
             pinch = Pinch(scale: isCancelled ? 1 : last.scale, velocity: isCancelled ? 0 : last.velocity, isEnded: true)
@@ -357,6 +365,9 @@ extension PageController: WKNavigationDelegate {
         }
         if action.targetFrame?.isMainFrame == true {
             preferences.preferredContentMode = showsDesktopSite ? .desktop : .mobile
+            if url.isWebPage, AppSettings.shared.blocksContent(on: url.displayHost) {
+                await ContentBlocker.shared.prepare()
+            }
             ContentBlocker.shared.apply(to: webView.configuration.userContentController, host: url.displayHost)
             if #available(iOS 27.0, *) {
                 // Global Privacy Control asks sites not to sell or share personal data.
@@ -434,7 +445,7 @@ extension PageController: WKNavigationDelegate {
             lastRecordedURL = url
             store?.recordVisit(to: url, title: webView.title ?? "")
         }
-        SiteIcons.shared.update(from: webView, isPrivate: tab.isPrivate)
+        Task { await SiteIcons.shared.update(from: webView, isPrivate: tab.isPrivate) }
         Task { await updatePinchTip() }
     }
 
@@ -451,7 +462,7 @@ extension PageController: WKNavigationDelegate {
     }
 
     private func updatePinchTip() async {
-        guard Summarizer.isAvailable else { return }
+        guard Summarizer.isAvailable(isPrivate: tab.isPrivate) else { return }
         let length = try? await webView.callAsyncJavaScript(
             "return document.body ? document.body.innerText.length : 0", contentWorld: .defaultClient) as? Int
         PinchTip.isLongArticle = (length ?? 0) > 8_000

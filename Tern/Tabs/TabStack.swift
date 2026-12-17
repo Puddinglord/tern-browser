@@ -17,24 +17,16 @@ struct TabStack: View {
                 .accessibilityHidden(true)
             ZStack(alignment: .topLeading) {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
-                    DeckCard(tab: tab, geometry: geometry,
-                             distance: CGFloat(index) - deck.position, lift: deck.fades ? 1 : deck.lift,
-                             isNear: abs(CGFloat(index) - deck.position) < 5, isOpen: deck.isOpen) {
-                        deck.choose(tab)
-                    } onClose: {
-                        deck.close([tab])
-                    }
-                    // The live page covers its own card until there's a fresh picture of it.
-                    .animation(nil) { $0.opacity(!deck.hidesPage && tab.id == store.selectedID ? 0 : 1) }
-                    .zIndex(Double(index))
+                    DeckCard(tab: tab, index: index, geometry: geometry).zIndex(Double(index))
                 }
             }
             .fadesBesideRail(geometry.layout)
         }
         .contentShape(.rect)
+        .onAppear { deck.stackAppeared() }
         .simultaneousGesture(dragGesture)
-        .background { DeckProbe(deck: deck, position: deck.position, lift: deck.lift) }
-        .opacity(deck.fades ? deck.lift : 1)
+        .background { DeckProbe() }
+        .modifier(DeckFade { [deck] lift in deck.fades ? lift : 1 })
         .allowsHitTesting(deck.isOpen)
         .accessibilityScrollAction { edge in
             let isForward = edge == .trailing || edge == .bottom
@@ -65,54 +57,97 @@ struct TabStack: View {
     }
 }
 
+// The views below read the deck themselves and move content that's already built. Reading it any higher up
+// would build every card, or the whole browser, again for each step of a drag or an animation.
+
 /// Reports where animations have got to, so the next touch can pick up from there.
-private struct DeckProbe: View, Animatable {
-    let deck: TabDeck
-    var position: CGFloat
-    var lift: CGFloat
+private struct DeckProbe: View {
+    @Environment(BrowserState.self) private var state
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(position, lift) }
-        set { (position, lift) = (newValue.first, newValue.second) }
-    }
+    var body: some View { Probe(deck: state.deck, position: state.deck.position, lift: state.deck.lift) }
 
-    var body: some View {
-        let _ = deck.onScreen = (position, lift)
-        Color.clear
+    private struct Probe: View, Animatable {
+        let deck: TabDeck
+        var position: CGFloat
+        var lift: CGFloat
+
+        var animatableData: AnimatablePair<CGFloat, CGFloat> {
+            get { AnimatablePair(position, lift) }
+            set { (position, lift) = (newValue.first, newValue.second) }
+        }
+
+        var body: some View {
+            let _ = deck.onScreen = (position, lift)
+            Color.clear
+        }
     }
 }
 
-/// Animates by its place in the stack rather than by its frame, so cards follow the stack's curve.
-private struct DeckCard: View, Animatable {
-    let tab: Tab
-    let geometry: DeckGeometry
-    var distance: CGFloat
-    var lift: CGFloat
-    /// Cards further away don't load their pictures.
-    let isNear: Bool
-    let isOpen: Bool
-    let onOpen: () -> Void
-    let onClose: () -> Void
+/// Fades content as the page lifts into the stack.
+struct DeckFade: ViewModifier {
+    let opacity: (_ lift: CGFloat) -> CGFloat
+    @Environment(BrowserState.self) private var state
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(distance, lift) }
-        set { (distance, lift) = (newValue.first, newValue.second) }
+    func body(content: Content) -> some View { content.modifier(Fade(lift: state.deck.lift, opacity: opacity)) }
+
+    private struct Fade: ViewModifier, Animatable {
+        var lift: CGFloat
+        let opacity: (CGFloat) -> CGFloat
+
+        var animatableData: CGFloat {
+            get { lift }
+            set { lift = newValue }
+        }
+
+        func body(content: Content) -> some View { content.opacity(min(max(opacity(lift), 0), 1)) }
     }
+}
+
+/// A card's place in the stack. The place exists for every tab, so a card built halfway through an animation
+/// shows up where it should be by then.
+private struct DeckCard: View {
+    let tab: Tab
+    let index: Int
+    let geometry: DeckGeometry
+
+    @Environment(TabStore.self) private var store
+    @Environment(BrowserState.self) private var state
 
     var body: some View {
-        let frame = geometry.frame(distance: distance, lift: lift)
-        let size = geometry.cardSize
-        let scale = frame.width / size.width
-        TabCard(tab: tab, size: size,
-                headerOpacity: min(max(lift * 2 - 1, 0), 1),
-                headerWidth: max(geometry.visibleWidth(distance: distance, lift: lift) / scale - 6, 40),
-                cornerRadius: TabCard.cornerRadius * min(max(lift * 3, 0), 1), loadsPicture: isNear,
-                onOpen: onOpen, onClose: onClose)
-            .scaleEffect(scale, anchor: .topLeading)
-            .offset(x: frame.minX, y: frame.minY - DeckGeometry.headerHeight * scale)
-            // Older cards fade into the back of the stack.
-            .opacity(min(max(distance + 4.5, 0), 1))
-            .accessibilityHidden(!isOpen || abs(distance) > 1.6)
+        let deck = state.deck, size = geometry.cardSize
+        let distance = CGFloat(index) - deck.position
+        ZStack {
+            if deck.drawn.contains(index) {
+                TabCard(tab: tab, index: index, geometry: geometry).transition(.identity)
+            }
+        }
+        .frame(width: size.width, height: size.height + DeckGeometry.headerHeight)
+        .modifier(Placement(geometry: geometry, distance: distance, lift: deck.fades ? 1 : deck.lift))
+        // The live page covers its own card until there's a fresh picture of it.
+        .animation(nil) { $0.opacity(!deck.hidesPage && tab.id == store.selectedID ? 0 : 1) }
+        .accessibilityHidden(!deck.isOpen || abs(distance) > 1.6)
+    }
+
+    /// Animates by place in the stack rather than by frame, so cards follow the stack's curve.
+    private struct Placement: ViewModifier, Animatable {
+        let geometry: DeckGeometry
+        var distance: CGFloat
+        var lift: CGFloat
+
+        var animatableData: AnimatablePair<CGFloat, CGFloat> {
+            get { AnimatablePair(distance, lift) }
+            set { (distance, lift) = (newValue.first, newValue.second) }
+        }
+
+        func body(content: Content) -> some View {
+            let frame = geometry.frame(distance: distance, lift: lift)
+            let scale = frame.width / geometry.cardSize.width
+            content
+                .scaleEffect(scale, anchor: .topLeading)
+                .offset(x: frame.minX, y: frame.minY - DeckGeometry.headerHeight * scale)
+                // Older cards fade into the back of the stack.
+                .opacity(min(max(distance + 4.5, 0), 1))
+        }
     }
 }
 
@@ -120,40 +155,58 @@ extension View {
     /// Cards slide out of sight at iPhone Duo's rail, clear of the clock and the toolbar.
     @ViewBuilder
     func fadesBesideRail(_ layout: WindowLayout, isOn: Bool = true) -> some View {
-        mask(alignment: .topLeading) {
-            if layout.rail != nil, isOn {
-                let isLeading = layout.rail == .leading
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 14 / layout.pageFrame.width)],
-                               startPoint: isLeading ? .leading : .trailing, endPoint: isLeading ? .trailing : .leading)
-                    .frame(width: layout.pageFrame.width, height: layout.size.height)
-                    .offset(x: layout.pageFrame.minX)
-            } else {
-                Rectangle().frame(width: layout.size.width, height: layout.size.height)
+        if layout.rail != nil {
+            mask(alignment: .topLeading) {
+                if isOn {
+                    let isLeading = layout.rail == .leading
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 14 / layout.pageFrame.width)],
+                                   startPoint: isLeading ? .leading : .trailing, endPoint: isLeading ? .trailing : .leading)
+                        .frame(width: layout.pageFrame.width, height: layout.size.height)
+                        .offset(x: layout.pageFrame.minX)
+                } else {
+                    Rectangle().frame(width: layout.size.width, height: layout.size.height)
+                }
             }
+        } else {
+            // Even a mask that hides nothing makes the GPU draw the whole window twice.
+            self
         }
     }
 }
 
 /// Puts the live page where its card would be, so it lifts off the screen under the finger.
-struct LiftedPage: ViewModifier, Animatable {
+struct LiftedPage: ViewModifier {
     let geometry: DeckGeometry
-    var distance: CGFloat
-    var lift: CGFloat
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(distance, lift) }
-        set { (distance, lift) = (newValue.first, newValue.second) }
-    }
+    @Environment(TabStore.self) private var store
+    @Environment(BrowserState.self) private var state
 
     func body(content: Content) -> some View {
-        let page = geometry.layout.pageFrame
-        let frame = geometry.frame(distance: distance, lift: lift)
-        let scale = frame.width / page.width
-        content
-            .frame(width: page.width, height: page.height)
-            .clipShape(.rect(cornerRadius: TabCard.cornerRadius * min(max(lift * 3, 0), 1) / max(scale, 0.1)))
-            .scaleEffect(scale, anchor: .topLeading)
-            .offset(x: frame.minX, y: frame.minY)
+        let deck = state.deck, moves = deck.isActive && !deck.fades
+        content.modifier(Placement(geometry: geometry, distance: moves ? CGFloat(store.selectedIndex ?? 0) - deck.position : 0,
+                                   lift: deck.fades ? 0 : deck.lift))
+    }
+
+    private struct Placement: ViewModifier, Animatable {
+        let geometry: DeckGeometry
+        var distance: CGFloat
+        var lift: CGFloat
+
+        var animatableData: AnimatablePair<CGFloat, CGFloat> {
+            get { AnimatablePair(distance, lift) }
+            set { (distance, lift) = (newValue.first, newValue.second) }
+        }
+
+        func body(content: Content) -> some View {
+            let page = geometry.layout.pageFrame
+            let frame = geometry.frame(distance: distance, lift: lift)
+            let scale = frame.width / page.width
+            content
+                .frame(width: page.width, height: page.height)
+                .clipShape(.rect(cornerRadius: TabCard.cornerRadius * min(max(lift * 3, 0), 1) / max(scale, 0.1)))
+                .scaleEffect(scale, anchor: .topLeading)
+                .offset(x: frame.minX, y: frame.minY)
+        }
     }
 }
 

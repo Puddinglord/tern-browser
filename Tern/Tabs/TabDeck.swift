@@ -5,8 +5,12 @@ import SwiftUI
 @Observable
 final class TabDeck {
     /// The middle of the stack, as a position in `TabStore.tabs`. Falls between two tabs during a swipe.
-    private(set) var position: CGFloat = 0
+    private(set) var position: CGFloat = 0 {
+        didSet { updateDrawn(from: oldValue) }
+    }
     private(set) var lift: CGFloat = 0
+    /// The cards in sight now or on the way to where the stack is heading. The rest aren't built.
+    private(set) var drawn = 0...0
     /// True from the first touch until a page fills the window again.
     private(set) var isActive = false
     /// The tabs are laid out as a stack to choose from.
@@ -23,6 +27,7 @@ final class TabDeck {
 
     @ObservationIgnored private let store: TabStore
     @ObservationIgnored private var start: (position: CGFloat, lift: CGFloat) = (0, 0)
+    @ObservationIgnored private var openingPosition: CGFloat?
     @ObservationIgnored private var startedOpen = false
     @ObservationIgnored private var isLifting = false
     /// How much further the cards move than the finger.
@@ -40,10 +45,17 @@ final class TabDeck {
     /// The tab in the middle of the stack.
     var focusedIndex: Int { min(max(Int(position.rounded()), 0), max(store.tabs.count - 1, 0)) }
 
+    private func updateDrawn(from old: CGFloat) {
+        let stops = [old, position, onScreen.position]
+        let next = Int(stops.min()!.rounded(.down)) - 4...Int(stops.max()!.rounded(.up)) + 2
+        if next != drawn { drawn = next }
+    }
+
     // MARK: Following a finger
 
     /// - Parameter scale: How much further the cards slide than the finger does.
     func beginDrag(isLifting: Bool, scale: CGFloat = 1) {
+        openingPosition = nil
         reachScale = scale
         movement += 1
         fades = false
@@ -77,6 +89,7 @@ final class TabDeck {
     }
 
     func endDrag(_ value: DragGesture.Value, startedOnTabButton: Bool, in geometry: DeckGeometry) {
+        guard !store.tabs.isEmpty else { return dismiss() }
         func parts(_ size: CGSize) -> (along: CGFloat, up: CGFloat) { (size.width * reachScale, -size.height) }
         let moved = parts(value.translation), predicted = parts(value.predictedEndTranslation), velocity = parts(value.velocity)
         let spacing = geometry.spacing(lift: lift)
@@ -117,13 +130,13 @@ final class TabDeck {
         let target = clamp(target)
         guard target.rounded() != position.rounded() || abs(target - position) > 0.02 else { return }
         movement += 1
-        withAnimation(.snappy(duration: 0.18)) { position = target }
+        withAnimation(reduceMotion ? nil : .interactiveSpring(duration: 0.11)) { position = target }
     }
 
     func settleStack(at target: CGFloat, speed: CGFloat = 0) {
         movement += 1
         let target = clamp(target)
-        withAnimation(Self.spring(from: position, to: target, speed: speed)) { position = target }
+        withAnimation(fades ? nil : Self.spring(from: position, to: target, speed: speed)) { position = target }
         withAnimation(BrowserState.transition) { lift = 1 }
     }
 
@@ -148,21 +161,28 @@ final class TabDeck {
         guard !isOpen, !isActive, store.selected != nil else { return }
         movement += 1
         activate()
-        let current = movement
-        await store.captureSnapshot()
-        guard current == movement else { return }
         fades = reduceMotion
-        openStack(at: restingPosition(DeckGeometry(layout: layout)))
+        openingPosition = restingPosition(DeckGeometry(layout: layout))
+        let current = store.selectedID
+        await store.captureSnapshot()
+        if isActive, current == store.selectedID { hidesPage = true }
     }
 
-    private func openStack(at target: CGFloat, speed: CGFloat = 0, liftSpeed: CGFloat = 0) {
+    /// Start the spring once the stack exists. The live page can lift while the picture arrives.
+    func stackAppeared() {
+        guard let target = openingPosition else { return }
+        openingPosition = nil
+        openStack(at: target, keepPage: !fades)
+    }
+
+    private func openStack(at target: CGFloat, speed: CGFloat = 0, liftSpeed: CGFloat = 0, keepPage: Bool = false) {
         movement += 1
-        withAnimation(Self.spring(from: position, to: target, speed: speed)) { position = target }
+        withAnimation(fades ? nil : Self.spring(from: position, to: target, speed: speed)) { position = target }
         // All in one step. Starting an animation draws any change still waiting, and with a single tab,
         // whose position stays put, SwiftUI then missed the change to `lift`.
-        withAnimation(Self.spring(from: lift, to: 1, speed: liftSpeed)) {
+        withAnimation(fades ? Motion.fade : Self.spring(from: lift, to: 1, speed: liftSpeed)) {
             lift = 1
-            hidesPage = true
+            if !keepPage { hidesPage = true }
             isOpen = true
         }
     }
@@ -170,7 +190,6 @@ final class TabDeck {
     /// Opens a card that was tapped.
     func choose(_ tab: Tab) {
         guard isOpen else { return }
-        store.discardRecentlyClosed()
         fades = reduceMotion
         show(tab)
     }
@@ -182,19 +201,22 @@ final class TabDeck {
         let current = movement
         landing = (tab, store.selected, settles)
         hidesPage = true
-        // Start loading a page that was put away while its card is still growing.
-        if isOpen { store.select(tab, settles: false) }
+        // A page that was put away loads once its card has landed. Making its web view now would stall the animation.
+        if isOpen, tab.page != nil { store.select(tab, settles: false) }
         let target = CGFloat(store.tabs.firstIndex { $0.id == tab.id } ?? 0)
-        withAnimation(Self.spring(from: position, to: target, speed: speed)) { position = target }
-        withAnimation(Self.spring(from: lift, to: 0, speed: liftSpeed)) {
-            lift = 0
-            isOpen = false
+        // Sideways swipes can finish with zero lift. Wait for both animated values.
+        var transaction = Transaction()
+        transaction.addAnimationCompletion(criteria: .logicallyComplete) { [weak self] in
+            guard let self, current == self.movement else { return }
+            self.finishLanding()
+            self.deactivate()
         }
-        Task {
-            try? await Task.sleep(for: .seconds(Self.settlingTime))
-            guard current == movement else { return }
-            finishLanding()
-            deactivate()
+        withTransaction(transaction) {
+            withAnimation(fades ? nil : Self.spring(from: position, to: target, speed: speed)) { position = target }
+            withAnimation(fades ? Motion.fade : Self.spring(from: lift, to: 0, speed: liftSpeed)) {
+                lift = 0
+                isOpen = false
+            }
         }
     }
 
@@ -213,12 +235,12 @@ final class TabDeck {
         guard isActive else { return }
         movement += 1
         landing = nil
-        store.discardRecentlyClosed()
         withAnimation(.easeInOut(duration: 0.15)) { deactivate() }
     }
 
     func close(_ tabs: [Tab]) {
         // Keep the same card in the middle, or the one that takes its place.
+        guard !store.tabs.isEmpty else { return }
         let focused = focusedIndex
         let offset = position - CGFloat(focused)
         let staying = (store.tabs[focused...] + store.tabs[..<focused].reversed()).first { tab in !tabs.contains { $0.id == tab.id } }
@@ -242,7 +264,10 @@ final class TabDeck {
     }
 
     private func activate() {
+        onScreen = (selectedPosition, 0)
         position = selectedPosition
+        // Where the stack was last time doesn't count.
+        updateDrawn(from: position)
         lift = 0
         hidesPage = false
         isActive = true
@@ -250,6 +275,7 @@ final class TabDeck {
     }
 
     private func deactivate() {
+        openingPosition = nil
         isActive = false
         isOpen = false
         hidesPage = false
@@ -257,13 +283,11 @@ final class TabDeck {
     }
 
     private static let duration = 0.3
-    /// When the spring has come to rest, to the eye.
-    private static let settlingTime = 0.4
 
     /// Carries on at the speed the finger left.
     private static func spring(from start: CGFloat, to end: CGFloat, speed: CGFloat) -> Animation {
         let distance = end - start
         let velocity = abs(distance) > 0.01 ? min(max(speed / distance, -12), 12) : 0
-        return .interpolatingSpring(duration: duration, bounce: 0.08, initialVelocity: velocity)
+        return .interpolatingSpring(duration: duration, bounce: 0.045, initialVelocity: velocity)
     }
 }

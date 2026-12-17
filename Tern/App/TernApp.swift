@@ -4,9 +4,16 @@ import TipKit
 
 @main
 struct TernApp: App {
+    #if DEBUG
+    // UI tests must start empty and leave the simulator's saved tabs alone.
+    private let container = Storage.container(inMemory: ProcessInfo.processInfo.arguments.contains("-TernEphemeral"))
+    #else
     private let container = Storage.container()
+    #endif
 
     init() {
+        // The first page waits for these, so start before there's a window.
+        Task { await ContentBlocker.shared.prepare() }
         try? Tips.configure()
     }
 
