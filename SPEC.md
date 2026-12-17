@@ -80,15 +80,17 @@ Build these in order. Each one should leave the app in a working, buildable stat
 - Voice search using on-device speech recognition.
 
 ### M7: Browse for Me
-Opens the search engine's results in a web view nobody sees, reads up to five of the pages side by side, and has Apple's on-device model write a short answer and a list of finds that link to where they came from. On by default, with a switch in Settings. Hidden in private searches and when the model isn't available. The normal search is always one tap away.
+Opens the search engine's results in a web view nobody sees, reads up to five of the pages side by side, and has Apple's on-device model write an answer that helps somebody decide: an overview, the ways to go, where to start, what's good to know and what to search for next. Every point links to where it came from. On by default, with a switch in Settings. Hidden in private searches and when the model isn't available. The normal search is always one tap away.
 
 - Runs only on the device, never on Private Cloud Compute. The search engine and the sites get normal web requests, without cookies from regular browsing and with the same blocking. Nothing is added to history or saved.
 - After five seconds, three pages are enough. A page that can't be read is stood in for by the few lines the search engine gave.
 - Only the passages that have to do with the search go to the model, as it can take in about 4,000 tokens.
-- The model writes plain text in two turns, the answer and then the list. Guided generation was slower and refused ordinary searches like "flu symptoms".
-- Small models make things up, so what it writes is checked. A find is linked to the page that backs it up, whatever number the model gave, and is left out when no page does or when it has a number the page doesn't. This catches a lot, not everything, and the screen says so.
+- While the pages load, the model sorts the search into ideas, a comparison, a how-to or a question, as each needs different things said. It gets a few wrong, mostly by treating a question as ideas, and the answer still reads fine.
+- Passages that explain something, or touch on what several pages have in common, go first. That's how "fudgy" and "cakey" come up for brownies.
+- The model writes plain text in one conversation, a part at a time. If a later part fails, what's there stays. Guided generation was slower and refused ordinary searches like "flu symptoms".
+- Small models make things up, so what it writes is checked. A point is linked to the page that backs it up, whatever number the model gave, and is left out when no page does. A sentence with a number that no page has is left out too, and so is a name with nothing said about it. This catches a lot, not everything, and the screen says so.
 - `SearchResults.js` depends on how results pages are laid out and can break at any time. Tried with DuckDuckGo, Google and Bing. If nothing is found with another engine, it offers DuckDuckGo.
-- Not built: questions about an answer, and seeing the exact passage a find came from. [The original proposal](Design/BrowseForMe.md) has both.
+- Not built: typing a question about an answer, and seeing the exact passage a point came from. [The original proposal](Design/BrowseForMe.md) has both.
 
 ### Added since
 - **Tab stack:** every tab in one sideways stack, with a strip of site icons to run a thumb along. No tab groups. See DESIGN.md.

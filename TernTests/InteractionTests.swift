@@ -71,6 +71,22 @@ struct InteractionTests {
         #expect(!fold.isShowing)
     }
 
+    @Test func followingUpOnAnAnswerKeepsItToComeBackTo() {
+        let state = BrowserState(store: store)
+        let page = URL(string: "about:blank")!
+        state.browse(for: "brownie recipes", searchURL: page)
+        let first = state.browse
+        #expect(!state.canGoBackToBrowse)
+        state.browseDeeper(for: "fudgy brownies", searchURL: page)
+        #expect(state.browse?.query == "fudgy brownies")
+        state.goBackToBrowse()
+        #expect(state.browse === first)
+        #expect(!state.canGoBackToBrowse)
+        state.browseDeeper(for: "cakey brownies", searchURL: page)
+        state.forgetBrowse()
+        #expect(state.browse == nil && !state.canGoBackToBrowse)
+    }
+
     @Test func closeAllCanBeUndoneFromSearch() {
         let tabs = store
         let state = BrowserState(store: tabs)

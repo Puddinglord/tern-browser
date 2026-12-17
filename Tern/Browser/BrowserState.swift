@@ -47,6 +47,8 @@ final class BrowserState {
     /// The last answer. It stays until the next one, so it's still there after opening one of its pages. Never saved.
     private(set) var browse: BrowseForMe?
     private(set) var isBrowsing = false
+    /// The answers that led to this one, for going back.
+    private var earlierBrowses: [BrowseForMe] = []
     var article: Article?
     var translation: TranslationSession.Configuration?
     let deck: TabDeck
@@ -118,10 +120,31 @@ final class BrowserState {
     func browse(for query: String, searchURL: URL) {
         if browse?.query != query || browse?.isFresh != true {
             browse?.stop()
+            earlierBrowses = []
             browse = BrowseForMe(query: query)
             browse?.start(searchURL: searchURL)
         }
         withAnimation(Self.transition) { isBrowsing = true }
+    }
+
+    /// Follows up on the answer that's open, which stays to come back to.
+    func browseDeeper(for query: String, searchURL: URL) {
+        guard let current = browse else { return browse(for: query, searchURL: searchURL) }
+        current.stop()
+        let next = BrowseForMe(query: query)
+        next.start(searchURL: searchURL)
+        withAnimation(Self.transition) {
+            earlierBrowses.append(current)
+            browse = next
+        }
+    }
+
+    var canGoBackToBrowse: Bool { !earlierBrowses.isEmpty }
+
+    func goBackToBrowse() {
+        guard let last = earlierBrowses.popLast() else { return }
+        browse?.stop()
+        withAnimation(Self.transition) { browse = last }
     }
 
     func closeBrowse() {
@@ -131,7 +154,7 @@ final class BrowserState {
 
     func forgetBrowse() {
         browse?.stop()
-        (browse, isBrowsing) = (nil, false)
+        (browse, isBrowsing, earlierBrowses) = (nil, false, [])
     }
 
     /// Shares from the toolbar, as a sheet on iPhone and a popover on iPad.

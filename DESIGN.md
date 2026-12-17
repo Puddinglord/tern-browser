@@ -53,9 +53,15 @@ Timing and size values here are starting points. Tune them on a real device, sid
 ### Browse for Me
 - A gray tag at the end of every search as you type. Tapping the row itself still searches the normal way. Never shown for an address, in a private search, or without Apple Intelligence.
 - It opens over the whole window on the same sky as summaries, with the search as its title. Below it, the sources are a row of cards that fill in with each page's photo and title as it's read, and a line says what's happening: "Searching", "Read 2 of 5 pages". No made-up percentages.
-- One or two sentences answer the search, then a list of finds. Each has a name, a line about it and the site it came from, and the whole row opens that page in a new tab.
-- "All Results" opens the normal search at any time. Copy takes the links along. Text fades out before it reaches these buttons, so they're always readable.
-- Closing it keeps the last answer. An empty search offers it as "Back to your last answer", so opening a page from it never loses the rest. Only the last one is kept, in memory, until Tern quits or browsing data is cleared. Asking the same thing again after an hour searches again.
+- The answer helps someone decide. It never only lists links. It reads from the big picture down, and each part appears as it's written:
+  - A short overview of what the pages say and where they differ.
+  - The ways to go, under a title that fits the search, like "Choose your brownie texture" with fudgy and cakey. A comparison says where each one wins, a how-to covers the approaches, and a question covers what's behind the answer.
+  - "Where to start": a few things worth opening and who each is for. Only when there's something to choose. The whole row opens its page in a new tab.
+  - "Good to know": tips, mistakes to avoid, and where the pages disagree.
+  - "Go deeper": up to three searches that follow from this one. Tapping one browses for that, and a back button returns to the answer before it.
+- The site each point came from is a small line under it. It opens the page, but the words come first.
+- Only "All Results" and the close button leave it. Scrolling never does. "All Results" opens the normal search at any time. Copy takes the links along. Text fades out before it reaches these buttons, so they're always readable.
+- Closing it keeps the last answer. An empty search offers it as "Back to your last answer", so opening a page from it never loses the rest. Only the last one, with the answers that led to it, is kept, in memory, until Tern quits or browsing data is cleared. Asking the same thing again after an hour searches again.
 - With Reduce Motion the sky holds still and things fade in place.
 
 ### Tabs: the stack
@@ -121,6 +127,7 @@ At 120 Hz a frame has 8 ms. These rules keep the work inside it:
 - Only cards in sight, or on the way to where the stack is heading, are built.
 - No full-window masks, hidden glass or shadows traced from pictures. Cast shadows from plain shapes.
 - Motion that runs while a page loads or the model writes belongs to Core Animation, which keeps going when the app is busy. That includes the moving sky.
+- What the model writes is checked away from the main thread, and only when there's a new line to show.
 
 ## Haptics
 

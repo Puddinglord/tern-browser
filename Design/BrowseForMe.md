@@ -1,6 +1,6 @@
 # Browse for Me on iPhone and iPad
 
-**The original proposal.** What was built differs: it is on by default, writes plain text in two turns, and has no follow-up questions or passage view yet. See Browse for Me in [SPEC.md](../SPEC.md) and [DESIGN.md](../DESIGN.md).
+**The original proposal.** What was built differs: it is on by default, writes plain text a part at a time, suggests searches instead of taking follow-up questions, and has no passage view yet. See Browse for Me in [SPEC.md](../SPEC.md) and [DESIGN.md](../DESIGN.md).
 
 [Open the interactive prototype](browse-for-me.html) locally in a browser. It uses fictional sources, runs offline and simulates the timing. Tern no longer uses Private Cloud Compute (PCC) for this.
 
